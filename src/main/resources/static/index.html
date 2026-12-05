@@ -4,16 +4,17 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Planner de Estudos</title>
+    <link rel="preload" href="fonts/InterVariable.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="app.css">
 </head>
 <body>
 <main>
     <header class="topo">
         <div>
-            <h1>Planner de Estudos</h1>
+            <h1>Minha semana</h1>
             <p id="titulo-semana" class="suave"></p>
         </div>
-        <button id="abrir-cadastro">+ Cadastrar</button>
+        <button id="abrir-cadastro" class="primario">+ Cadastrar</button>
     </header>
 
     <p id="mensagem" class="erro" role="alert" hidden></p>
@@ -34,32 +35,41 @@
     <p id="mensagem-cadastro" class="erro" role="alert" hidden></p>
 
     <h3>Cursos</h3>
-    <table>
-        <thead><tr><th>Curso</th><th>Plataforma</th><th>Progresso</th></tr></thead>
-        <tbody id="lista-cursos"></tbody>
-    </table>
+    <ul id="lista-cursos" class="lista-cursos"></ul>
 
     <form id="form-curso">
-        <h4>Novo curso</h4>
+        <h3 id="titulo-form-curso">Novo curso</h3>
         <label>Nome <input name="nome" required maxlength="100"></label>
         <label>Plataforma <input name="plataforma" maxlength="100"></label>
         <label>Unidade <input name="unidade" placeholder="aulas, módulos…" maxlength="100"></label>
-        <label>Total <input name="total" type="number" min="1" required></label>
-        <label>Progresso atual <input name="progresso" type="number" min="0" value="0" required></label>
+        <div class="lado-a-lado">
+            <label>Total <input name="total" type="number" min="1" required></label>
+            <label>Progresso atual <input name="progresso" type="number" min="0" value="0" required></label>
+        </div>
         <label class="linha"><input name="ativo" type="checkbox" checked> Ativo</label>
-        <button>Adicionar curso</button>
+        <div class="botoes">
+            <button class="primario" data-papel="salvar">Adicionar curso</button>
+            <button type="button" class="perigo" data-papel="excluir" hidden>Excluir curso</button>
+            <button type="button" class="secundario" data-papel="cancelar" hidden>Cancelar edição</button>
+        </div>
     </form>
 
     <h3>Rodízio</h3>
     <div id="rodizio"></div>
 
     <form id="form-meta">
-        <h3>Nova meta</h3>
+        <h3 id="titulo-form-meta">Nova meta</h3>
         <label>Curso <select name="cursoId" required></select></label>
         <label>Descrição <input name="descricao" maxlength="255"></label>
-        <label>Chegar até (valor alvo) <input name="valorAlvo" type="number" min="1" required></label>
-        <label>Prazo <input name="dataLimite" type="date" required></label>
-        <button>Adicionar meta</button>
+        <div class="lado-a-lado">
+            <label>Chegar até (valor alvo) <input name="valorAlvo" type="number" min="1" required></label>
+            <label>Prazo <input name="dataLimite" type="date" required></label>
+        </div>
+        <div class="botoes">
+            <button class="primario" data-papel="salvar">Adicionar meta</button>
+            <button type="button" class="perigo" data-papel="excluir" hidden>Excluir meta</button>
+            <button type="button" class="secundario" data-papel="cancelar" hidden>Cancelar edição</button>
+        </div>
     </form>
 </dialog>
 

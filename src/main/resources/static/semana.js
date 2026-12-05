@@ -34,6 +34,12 @@ function diasAte(ateIso, deIso) {
     return Math.round((utc(ateIso) - utc(deIso)) / 86_400_000);
 }
 
+// Cor fixa de cada curso (tons frios), escolhida pelo id. Com mais de 6 cursos, as cores se repetem.
+const PALETA = ['#4c5fd5', '#2f9e95', '#3d7fb8', '#7b61c9', '#2a9bb5', '#4f8f7a'];
+function corDoCurso(id) {
+    return PALETA[id % PALETA.length];
+}
+
 if (typeof module !== 'undefined') {
-    module.exports = { paraIso, inicioDaSemana, diasDaSemana, percentualMeta, diasAte };
+    module.exports = { paraIso, inicioDaSemana, diasDaSemana, percentualMeta, diasAte, corDoCurso };
 }

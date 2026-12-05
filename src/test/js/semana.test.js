@@ -1,6 +1,6 @@
 // Teste das funções puras da tela. Rodar com: node src/test/js/semana.test.js
 const assert = require('node:assert/strict');
-const { inicioDaSemana, diasDaSemana, paraIso, percentualMeta, diasAte } =
+const { inicioDaSemana, diasDaSemana, paraIso, percentualMeta, diasAte, corDoCurso } =
     require('../../main/resources/static/semana.js');
 
 // Meses do Date começam em 0: new Date(2026, 11, 8) é 08/12/2026.
@@ -20,5 +20,10 @@ assert.equal(percentualMeta(0, 150), 0);
 assert.equal(diasAte('2026-12-19', '2026-12-08'), 11);
 assert.equal(diasAte('2026-12-07', '2026-12-08'), -1);
 assert.equal(diasAte('2027-01-01', '2026-12-31'), 1);
+
+// Cor do curso: paleta fixa de 6 cores frias, escolhida pelo id.
+assert.equal(corDoCurso(1), '#2f9e95');
+assert.equal(corDoCurso(6), corDoCurso(0));
+assert.equal(new Set([0, 1, 2, 3, 4, 5].map(corDoCurso)).size, 6);
 
 console.log('OK');
