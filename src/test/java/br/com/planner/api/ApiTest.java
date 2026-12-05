@@ -136,4 +136,46 @@ class ApiTest {
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].descricao").value("perto"));
     }
+
+    @Test
+    void editaCurso() throws Exception {
+        long id = criaCurso();
+        mvc.perform(put("/api/cursos/" + id).contentType(MediaType.APPLICATION_JSON).content("""
+                        {"nome": "Java 21", "plataforma": "Udemy", "unidade": "aulas",
+                         "total": 400, "progresso": 0, "ativo": true}
+                        """))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/cursos"))
+                .andExpect(jsonPath("$[0].nome").value("Java 21"));
+    }
+
+    @Test
+    void editarComTotalAbaixoDoProgressoDevolve400() throws Exception {
+        long id = criaCurso();
+        mvc.perform(put("/api/cursos/" + id + "/progresso").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"progresso\": 112}"));
+        mvc.perform(put("/api/cursos/" + id).contentType(MediaType.APPLICATION_JSON).content("""
+                        {"nome": "Java COMPLETO", "plataforma": "Udemy", "unidade": "aulas",
+                         "total": 100, "progresso": 112, "ativo": true}
+                        """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.erro").exists());
+        mvc.perform(get("/api/cursos"))
+                .andExpect(jsonPath("$[0].total").value(400));
+    }
+
+    @Test
+    void editarCursoInexistenteDevolve404() throws Exception {
+        mvc.perform(put("/api/cursos/999999").contentType(MediaType.APPLICATION_JSON).content("""
+                        {"nome": "X", "plataforma": "", "unidade": "", "total": 1, "progresso": 0, "ativo": true}
+                        """))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void excluiCursoEDepoisDevolve404() throws Exception {
+        long id = criaCurso();
+        mvc.perform(delete("/api/cursos/" + id)).andExpect(status().isNoContent());
+        mvc.perform(delete("/api/cursos/" + id)).andExpect(status().isNotFound());
+    }
 }

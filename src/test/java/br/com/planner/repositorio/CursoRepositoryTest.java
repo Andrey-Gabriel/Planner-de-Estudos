@@ -1,6 +1,7 @@
 package br.com.planner.repositorio;
 
 import br.com.planner.dominio.Curso;
+import br.com.planner.dominio.Meta;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -8,6 +9,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 
+import java.time.DayOfWeek;
+import java.time.LocalDate;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -18,6 +21,8 @@ class CursoRepositoryTest {
 
     @Autowired JdbcTemplate jdbc;
     @Autowired CursoRepository cursos;
+    @Autowired RodizioRepository rodizio;
+    @Autowired MetaRepository metas;
 
     @BeforeEach
     void limpaTabelas() {
@@ -65,5 +70,46 @@ class CursoRepositoryTest {
         cursos.atualizarProgresso(salvo.getId(), 200);
 
         assertEquals(200, cursos.buscarPorId(salvo.getId()).orElseThrow().getProgresso());
+    }
+
+    @Test
+    void atualizaTodosOsCampos() {
+        Curso salvo = cursos.salvar(novo("Java COMPLETO"));
+
+        cursos.atualizar(new Curso(salvo.getId(), "Java 21", "Alura", "módulos", 50, 10, false));
+
+        Curso lido = cursos.buscarPorId(salvo.getId()).orElseThrow();
+        assertEquals("Java 21", lido.getNome());
+        assertEquals("Alura", lido.getPlataforma());
+        assertEquals("módulos", lido.getUnidade());
+        assertEquals(50, lido.getTotal());
+        assertEquals(10, lido.getProgresso());
+        assertFalse(lido.isAtivo());
+    }
+
+    @Test
+    void excluirApagaRodizioEMetasDoCurso() {
+        long a = cursos.salvar(novo("A")).getId();
+        long b = cursos.salvar(novo("B")).getId();
+        rodizio.definir(DayOfWeek.TUESDAY, a);
+        rodizio.definir(DayOfWeek.WEDNESDAY, b);
+        LocalDate prazo = LocalDate.of(2026, 12, 19);
+        metas.salvar(new Meta(null, a, "a1", 150, prazo, false));
+        metas.salvar(new Meta(null, a, "a2", 160, prazo, false));
+        metas.salvar(new Meta(null, b, "b1", 170, prazo, false));
+
+        assertTrue(cursos.excluir(a));
+
+        assertTrue(cursos.buscarPorId(a).isEmpty());
+        assertTrue(rodizio.cursoDoDia(DayOfWeek.TUESDAY).isEmpty());
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM meta WHERE curso_id = ?", Integer.class, a));
+        // o outro curso fica intacto
+        assertEquals(b, rodizio.cursoDoDia(DayOfWeek.WEDNESDAY).orElseThrow());
+        assertEquals(1, metas.abertasDoCurso(b).size());
+    }
+
+    @Test
+    void excluirInexistenteDevolveFalse() {
+        assertFalse(cursos.excluir(999_999));
     }
 }

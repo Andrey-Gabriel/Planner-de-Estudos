@@ -6,6 +6,7 @@ import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.sql.PreparedStatement;
 import java.sql.Statement;
@@ -26,6 +27,14 @@ public class CursoRepository {
 
     // UPDATE do progresso de um curso. Os "?" nesta ordem: progresso, id.
     private static final String ATUALIZAR_PROGRESSO = "UPDATE curso SET progresso = ? WHERE id_curso = ?";
+
+    // UPDATE de todos os campos. Os "?" nesta ordem: nome, plataforma, unidade, total, progresso, ativo, id.
+    private static final String ATUALIZAR = "UPDATE curso SET nome = ?, plataforma = ?, unidade = ?, total = ?, progresso = ?, ativo = ? WHERE id_curso = ?";
+
+    // Excluir um curso: primeiro quem aponta para ele (rodízio e metas), depois o próprio curso. Um "?": o id.
+    private static final String EXCLUIR_DO_RODIZIO = "DELETE FROM rodizio WHERE curso_id = ?";
+    private static final String EXCLUIR_METAS = "DELETE FROM meta WHERE curso_id = ?";
+    private static final String EXCLUIR = "DELETE FROM curso WHERE id_curso = ?";
 
     private final JdbcTemplate jdbc;
 
@@ -71,5 +80,18 @@ public class CursoRepository {
 
     public void atualizarProgresso(long id, int progresso) {
         jdbc.update(ATUALIZAR_PROGRESSO, progresso, id);
+    }
+
+    public void atualizar(Curso c) {
+        jdbc.update(ATUALIZAR, c.getNome(), c.getPlataforma(), c.getUnidade(),
+                c.getTotal(), c.getProgresso(), c.isAtivo(), c.getId());
+    }
+
+    // @Transactional: os três DELETEs valem juntos; se um falhar, nenhum é aplicado.
+    @Transactional
+    public boolean excluir(long id) {
+        jdbc.update(EXCLUIR_DO_RODIZIO, id);
+        jdbc.update(EXCLUIR_METAS, id);
+        return jdbc.update(EXCLUIR, id) > 0;
     }
 }
