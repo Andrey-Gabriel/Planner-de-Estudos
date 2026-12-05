@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Planner de Estudos</title>
+    <link rel="stylesheet" href="app.css">
+</head>
+<body>
+<main>
+    <h1>Planner de Estudos</h1>
+    <p id="mensagem" role="alert" hidden></p>
+
+    <section id="hoje" aria-labelledby="titulo-hoje">
+        <h2 id="titulo-hoje">Hoje</h2>
+        <div id="conteudo-hoje">Carregando…</div>
+    </section>
+
+    <section aria-labelledby="titulo-planejar">
+        <h2 id="titulo-planejar">Planejar</h2>
+
+        <h3>Cursos</h3>
+        <table>
+            <thead><tr><th>Curso</th><th>Plataforma</th><th>Progresso</th></tr></thead>
+            <tbody id="lista-cursos"></tbody>
+        </table>
+
+        <form id="form-curso">
+            <h4>Novo curso</h4>
+            <label>Nome <input name="nome" required maxlength="100"></label>
+            <label>Plataforma <input name="plataforma" maxlength="100"></label>
+            <label>Unidade <input name="unidade" placeholder="aulas, módulos…" maxlength="100"></label>
+            <label>Total <input name="total" type="number" min="1" required></label>
+            <label>Progresso atual <input name="progresso" type="number" min="0" value="0" required></label>
+            <label class="linha"><input name="ativo" type="checkbox" checked> Ativo</label>
+            <button>Adicionar curso</button>
+        </form>
+
+        <h3>Rodízio</h3>
+        <div id="rodizio"></div>
+
+        <form id="form-meta">
+            <h3>Nova meta</h3>
+            <label>Curso <select name="cursoId" required></select></label>
+            <label>Descrição <input name="descricao" maxlength="255"></label>
+            <label>Chegar até (valor alvo) <input name="valorAlvo" type="number" min="1" required></label>
+            <label>Prazo <input name="dataLimite" type="date" required></label>
+            <button>Adicionar meta</button>
+        </form>
+    </section>
+</main>
+<script src="app.js"></script>
+</body>
+</html>
