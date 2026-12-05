@@ -122,4 +122,18 @@ class ApiTest {
         mvc.perform(get("/api/hoje").param("data", "2026-12-08"))
                 .andExpect(jsonPath("$.meta").isEmpty());
     }
+
+    @Test
+    void avisosListaSoMetasAteTresDias() throws Exception {
+        long id = criaCurso();
+        for (String[] m : new String[][]{{"perto", "2026-12-11"}, {"longe", "2026-12-12"}}) {
+            mvc.perform(post("/api/metas").contentType(MediaType.APPLICATION_JSON).content("""
+                    {"cursoId": %d, "descricao": "%s", "valorAlvo": 10, "dataLimite": "%s", "concluido": false}
+                    """.formatted(id, m[0], m[1])));
+        }
+        mvc.perform(get("/api/avisos").param("data", "2026-12-08"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].descricao").value("perto"));
+    }
 }

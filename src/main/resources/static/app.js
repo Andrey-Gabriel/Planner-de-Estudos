@@ -147,6 +147,22 @@ function desenharDetalhe({ data, hoje }, i, hojeIso) {
     area.append(acoes);
 }
 
+// ---------- Avisos de prazo ----------
+
+// Faixa com as metas que vencem nos próximos dias; as vencidas em vermelho. Some se não houver nenhuma.
+function desenharAvisos(avisos, cursos, hojeIso) {
+    const area = document.getElementById('avisos');
+    area.hidden = avisos.length === 0;
+    const nomeCurso = id => cursos.find(c => c.id === id)?.nome ?? '';
+    const lista = el('ul');
+    lista.append(...avisos.map(m => {
+        const dias = diasAte(m.dataLimite, hojeIso);
+        return el('li', `${m.descricao || 'Meta sem descrição'} (${nomeCurso(m.cursoId)}): ${textoPrazo(dias)}`,
+            dias < 0 ? 'vencida' : undefined);
+    }));
+    area.replaceChildren(el('strong', 'Prazos próximos'), lista);
+}
+
 // ---------- Janela de cadastro ----------
 
 function desenharCursos(cursos) {
@@ -200,12 +216,13 @@ async function recarregar() {
     const datas = diasDaSemana(inicioDaSemana(new Date()));
     if (!datas.includes(selecionado)) selecionado = hojeIso;
 
-    const [cursos, rodizio, ...respostas] = await Promise.all([
-        api('GET', '/api/cursos'), api('GET', '/api/rodizio'),
+    const [cursos, rodizio, avisos, ...respostas] = await Promise.all([
+        api('GET', '/api/cursos'), api('GET', '/api/rodizio'), api('GET', `/api/avisos?data=${hojeIso}`),
         ...datas.map(d => api('GET', `/api/hoje?data=${d}`)),
     ]);
     const dias = datas.map((data, i) => ({ data, hoje: respostas[i] }));
 
+    desenharAvisos(avisos, cursos, hojeIso);
     desenharSemana(dias, hojeIso);
     const i = datas.indexOf(selecionado);
     desenharDetalhe(dias[i], i, hojeIso);
