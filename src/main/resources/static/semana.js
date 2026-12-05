@@ -34,8 +34,9 @@ function diasAte(ateIso, deIso) {
     return Math.round((utc(ateIso) - utc(deIso)) / 86_400_000);
 }
 
-// Cor fixa de cada curso (tons frios), escolhida pelo id. Com mais de 6 cursos, as cores se repetem.
-const PALETA = ['#4c5fd5', '#2f9e95', '#3d7fb8', '#7b61c9', '#2a9bb5', '#4f8f7a'];
+// Cor fixa de cada curso (tons discretos; o laranja fica só para o destaque), escolhida pelo id.
+// Com mais de 6 cursos, as cores se repetem.
+const PALETA = ['#a3a3a3', '#c9b458', '#8fb39a', '#c98b6f', '#a596b8', '#7fa3b3'];
 function corDoCurso(id) {
     return PALETA[id % PALETA.length];
 }
@@ -49,6 +50,25 @@ function situacaoDoDia(dataIso, hojeIso, cursoId, quantidade, inicioIso) {
     return null;
 }
 
+// Resumo da semana: por curso, quanto foi feito e quanto o ritmo previa; e quantos dias feitos e perdidos.
+// Os cursos aparecem na ordem do primeiro dia deles na semana; curso sem nada feito nem previsto fica de fora.
+function resumoDaSemana(dias) {
+    const porCurso = new Map();
+    let feitos = 0, perdidos = 0;
+    for (const { curso, feito, ritmo, situacao } of dias) {
+        if (!curso) continue;
+        if (!porCurso.has(curso.id)) {
+            porCurso.set(curso.id, { nome: curso.nome, unidade: (curso.unidade || 'itens').toLowerCase(), feito: 0, previsto: 0 });
+        }
+        const c = porCurso.get(curso.id);
+        c.feito += Math.max(0, feito);
+        c.previsto += ritmo ?? 0;
+        if (situacao === 'feito') feitos++;
+        if (situacao === 'perdido') perdidos++;
+    }
+    return { cursos: [...porCurso.values()].filter(c => c.feito || c.previsto), feitos, perdidos };
+}
+
 if (typeof module !== 'undefined') {
-    module.exports = { paraIso, inicioDaSemana, diasDaSemana, percentualMeta, diasAte, corDoCurso, situacaoDoDia };
+    module.exports = { paraIso, inicioDaSemana, diasDaSemana, percentualMeta, diasAte, corDoCurso, situacaoDoDia, resumoDaSemana, PALETA };
 }

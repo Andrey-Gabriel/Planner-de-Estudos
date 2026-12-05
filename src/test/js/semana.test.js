@@ -22,7 +22,7 @@ assert.equal(diasAte('2026-12-07', '2026-12-08'), -1);
 assert.equal(diasAte('2027-01-01', '2026-12-31'), 1);
 
 // Cor do curso: paleta fixa de 6 cores frias, escolhida pelo id.
-assert.equal(corDoCurso(1), '#2f9e95');
+assert.equal(corDoCurso(1), '#c9b458');
 assert.equal(corDoCurso(6), corDoCurso(0));
 assert.equal(new Set([0, 1, 2, 3, 4, 5].map(corDoCurso)).size, 6);
 
@@ -40,3 +40,21 @@ assert.equal(situacaoDoDia('2026-12-10', '2026-12-10', 1, 0, '2026-12-01'), null
 assert.equal(situacaoDoDia('2026-12-12', '2026-12-10', 1, 0, '2026-12-01'), null);      // futuro
 assert.equal(situacaoDoDia('2026-12-07', '2026-12-10', null, 0, '2026-12-01'), null);   // dia livre
 console.log('situacaoDoDia OK');
+
+// resumoDaSemana(dias): soma o feito e o previsto por curso, e conta dias feitos e perdidos.
+const { resumoDaSemana, PALETA } = require('../../main/resources/static/semana.js');
+const java = { id: 1, nome: 'Java', unidade: 'Aulas' }, cnh = { id: 2, nome: 'CNH', unidade: 'módulos' };
+assert.deepEqual(resumoDaSemana([
+    { curso: cnh, feito: 0, ritmo: 3, situacao: null },
+    { curso: java, feito: 12, ritmo: 10, situacao: 'feito' },
+    { curso: cnh, feito: 0, ritmo: 3, situacao: 'perdido' },
+    { curso: java, feito: 0, ritmo: null, situacao: null },   // sem meta: previsto 0
+    { curso: null, feito: 0, ritmo: null, situacao: null },   // dia livre
+]), {
+    cursos: [{ nome: 'CNH', unidade: 'módulos', feito: 0, previsto: 6 }, { nome: 'Java', unidade: 'aulas', feito: 12, previsto: 10 }],
+    feitos: 1, perdidos: 1,
+});
+assert.deepEqual(resumoDaSemana([{ curso: java, feito: 0, ritmo: 0, situacao: null }]), { cursos: [], feitos: 0, perdidos: 0 });
+assert.equal(PALETA.length, 6);
+assert.ok(!PALETA.includes('#4c5fd5'), 'paleta nova (sem o azul antigo)');
+console.log('resumoDaSemana OK');

@@ -110,6 +110,7 @@ function desenharSemana() {
     const { dias, hojeIso } = estado;
     document.getElementById('titulo-semana').textContent =
         `${formatarData(dias[0].data, false)} – ${formatarData(dias[6].data, false)}`;
+    desenharResumo();
 
     const grade = document.getElementById('semana');
     grade.style.gridTemplateColumns = dias.map(d => d.data === selecionado ? '2.3fr' : '1fr').join(' ');
@@ -170,6 +171,19 @@ function desenharSemana() {
         item.append(b);
         return item;
     }));
+}
+
+// "Esta semana: Java 12 de 30 aulas · CNH 0 de 9 módulos · 1 dia feito · 1 perdido"
+function desenharResumo() {
+    const { cursos, feitos, perdidos } = resumoDaSemana(estado.dias.map(d => ({
+        curso: d.hoje.curso, feito: d.feito, ritmo: d.hoje.ritmoPorSessao, situacao: d.situacao,
+    })));
+    const area = document.getElementById('resumo-semana');
+    area.hidden = !cursos.length && !feitos && !perdidos;
+    const partes = cursos.map(c => `${c.nome} ${c.feito} de ${c.previsto} ${c.unidade}`);
+    if (feitos) partes.push(`${feitos} ${feitos === 1 ? 'dia feito' : 'dias feitos'}`);
+    if (perdidos) partes.push(`${perdidos} ${perdidos === 1 ? 'perdido' : 'perdidos'}`);
+    area.replaceChildren(el('strong', deslocamento === 0 ? 'Esta semana: ' : 'Na semana: '), partes.join(' · '));
 }
 
 // ---------- Metas do dia selecionado ----------
@@ -238,9 +252,20 @@ function cartaoDeMeta(meta, curso, unidade) {
     barra.setAttribute('aria-label', `${titulo}: ${pct}%`);
 
     const base = el('div', undefined, 'linha-base');
-    base.append(el('span', `${curso.progresso} de ${meta.valorAlvo} ${unidade} · até ${formatarData(meta.dataLimite, false)}`),
-        botao('✓ Concluir', 'primario pequeno', () => acao(() => api('PUT', `/api/metas/${meta.id}/concluir`)),
-            `Concluir a meta ${titulo}`));
+    const concluir = () => acao(() => api('PUT', `/api/metas/${meta.id}/concluir`));
+    if (curso.progresso >= meta.valorAlvo) {
+        // Alvo atingido: oferece concluir e já abrir o cadastro da próxima meta deste curso.
+        const botoes = el('span', undefined, 'botoes');
+        botoes.append(
+            botao('Concluir e criar a próxima', 'primario pequeno', async () => {
+                if (await concluir()) novaMeta(curso.id);
+            }, `Concluir a meta ${titulo} e criar a próxima`),
+            botao('Concluir', 'secundario pequeno', concluir, `Concluir a meta ${titulo}`));
+        base.append(el('span', `🎉 Meta alcançada · ${curso.progresso} de ${meta.valorAlvo} ${unidade}`, 'alcancada'), botoes);
+    } else {
+        base.append(el('span', `${curso.progresso} de ${meta.valorAlvo} ${unidade} · até ${formatarData(meta.dataLimite, false)}`),
+            botao('✓ Concluir', 'primario pequeno', concluir, `Concluir a meta ${titulo}`));
+    }
 
     cartao.append(topo, barra, base);
     return cartao;
