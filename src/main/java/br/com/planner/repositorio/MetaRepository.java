@@ -31,6 +31,13 @@ public class MetaRepository {
     // UPDATE que marca a meta como concluída. Um "?": id_meta.
     private static final String CONCLUIR = "UPDATE meta SET concluida = TRUE WHERE id_meta = ?";
 
+    // UPDATE dos campos editáveis (não mexe em concluida).
+    // Os "?" nesta ordem: curso_id, descricao, valor_alvo, data_limite, id_meta.
+    private static final String ATUALIZAR = "UPDATE meta SET curso_id = ?, descricao = ?, valor_alvo = ?, data_limite = ? WHERE id_meta = ?";
+
+    // DELETE de uma meta. Um "?": id_meta.
+    private static final String EXCLUIR = "DELETE FROM meta WHERE id_meta = ?";
+
     private final JdbcTemplate jdbc;
 
     public MetaRepository(JdbcTemplate jdbc) {
@@ -72,5 +79,15 @@ public class MetaRepository {
 
     public void concluir(long id) {
         jdbc.update(CONCLUIR, id);
+    }
+
+    // Devolve false se a meta não existia (nenhuma linha alterada).
+    public boolean atualizar(Meta m) {
+        return jdbc.update(ATUALIZAR, m.getCursoId(), m.getDescricao(), m.getValorAlvo(),
+                Date.valueOf(m.getDataLimite()), m.getId()) > 0;
+    }
+
+    public boolean excluir(long id) {
+        return jdbc.update(EXCLUIR, id) > 0;
     }
 }

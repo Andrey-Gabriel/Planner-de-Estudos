@@ -75,4 +75,34 @@ class MetaRepositoryTest {
 
         assertEquals(List.of("vencida", "no limite"), descricoes(metas.abertasAteData(HOJE.plusDays(3))));
     }
+
+    @Test
+    void atualizarTrocaDeCurso() {
+        long cnh = cursos.salvar(new Curso(null, "CNH", "Detran", "módulos", 10, 0, true)).getId();
+        Meta m = meta("antiga", HOJE);
+
+        assertTrue(metas.atualizar(new Meta(m.getId(), cnh, "nova", 6, HOJE.plusDays(5), false)));
+
+        assertTrue(metas.abertasDoCurso(java).isEmpty());
+        Meta lida = metas.abertasDoCurso(cnh).get(0);
+        assertEquals("nova", lida.getDescricao());
+        assertEquals(6, lida.getValorAlvo());
+        assertEquals(HOJE.plusDays(5), lida.getDataLimite());
+    }
+
+    @Test
+    void atualizarInexistenteDevolveFalse() {
+        assertFalse(metas.atualizar(new Meta(999_999L, java, "x", 1, HOJE, false)));
+    }
+
+    @Test
+    void excluirApagaSoAquelaMeta() {
+        Meta apagar = meta("apagar", HOJE);
+        meta("ficar", HOJE);
+
+        assertTrue(metas.excluir(apagar.getId()));
+
+        assertEquals(List.of("ficar"), descricoes(metas.abertasDoCurso(java)));
+        assertFalse(metas.excluir(apagar.getId()));
+    }
 }

@@ -1,5 +1,6 @@
 package br.com.planner.api;
 
+import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -177,5 +178,59 @@ class ApiTest {
         long id = criaCurso();
         mvc.perform(delete("/api/cursos/" + id)).andExpect(status().isNoContent());
         mvc.perform(delete("/api/cursos/" + id)).andExpect(status().isNotFound());
+    }
+
+    // Cria uma meta pela API e devolve o id.
+    long criaMeta(long cursoId, String descricao) throws Exception {
+        String json = mvc.perform(post("/api/metas").contentType(MediaType.APPLICATION_JSON).content("""
+                        {"cursoId": %d, "descricao": "%s", "valorAlvo": 10, "dataLimite": "2026-12-19", "concluido": false}
+                        """.formatted(cursoId, descricao)))
+                .andReturn().getResponse().getContentAsString();
+        return ((Number) JsonPath.read(json, "$.id")).longValue();
+    }
+
+    @Test
+    void listaMetasAbertasDoCurso() throws Exception {
+        long id = criaCurso();
+        long feita = criaMeta(id, "feita");
+        criaMeta(id, "aberta");
+        mvc.perform(put("/api/metas/" + feita + "/concluir"));
+
+        mvc.perform(get("/api/metas").param("cursoId", String.valueOf(id)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].descricao").value("aberta"));
+    }
+
+    @Test
+    void editaMeta() throws Exception {
+        long id = criaCurso();
+        long meta = criaMeta(id, "antiga");
+        mvc.perform(put("/api/metas/" + meta).contentType(MediaType.APPLICATION_JSON).content("""
+                        {"cursoId": %d, "descricao": "nova", "valorAlvo": 20, "dataLimite": "2026-12-25", "concluido": false}
+                        """.formatted(id)))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/metas").param("cursoId", String.valueOf(id)))
+                .andExpect(jsonPath("$[0].descricao").value("nova"))
+                .andExpect(jsonPath("$[0].dataLimite").value("2026-12-25"));
+    }
+
+    @Test
+    void editarMetaInexistenteDevolve404() throws Exception {
+        long id = criaCurso();
+        mvc.perform(put("/api/metas/999999").contentType(MediaType.APPLICATION_JSON).content("""
+                        {"cursoId": %d, "descricao": "x", "valorAlvo": 1, "dataLimite": "2026-12-25", "concluido": false}
+                        """.formatted(id)))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void excluiMeta() throws Exception {
+        long id = criaCurso();
+        long meta = criaMeta(id, "apagar");
+        mvc.perform(delete("/api/metas/" + meta)).andExpect(status().isNoContent());
+        mvc.perform(get("/api/metas").param("cursoId", String.valueOf(id)))
+                .andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(delete("/api/metas/" + meta)).andExpect(status().isNotFound());
     }
 }
