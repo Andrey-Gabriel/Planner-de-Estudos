@@ -1,0 +1,29 @@
+CREATE TABLE IF NOT EXISTS curso(
+id_curso		INT AUTO_INCREMENT PRIMARY KEY,
+nome 		VARCHAR(100) NOT NULL,
+plataforma	VARCHAR(100),
+unidade 	VARCHAR(100),
+total 		INT NOT NULL,
+progresso	INT NOT NULL DEFAULT(0),
+ativo		BOOL NOT NULL DEFAULT(TRUE),
+
+CONSTRAINT chk_progresso CHECK (progresso >= 0 AND progresso <= total)
+);
+
+CREATE TABLE IF NOT EXISTS rodizio(
+dia_semana	SMALLINT PRIMARY KEY,
+curso_id	INT NOT NULL,
+CONSTRAINT chk_dia_semana CHECK (dia_semana BETWEEN 1 AND 7),
+CONSTRAINT fk_rodizio_curso FOREIGN KEY (curso_id) REFERENCES curso (id_curso)
+);
+
+CREATE TABLE IF NOT EXISTS meta (
+id_meta		INT AUTO_INCREMENT PRIMARY KEY,
+curso_id	INT NOT NULL,
+descricao 	VARCHAR(255) NULL,
+valor_alvo	INT NOT NULL,
+data_limite DATE NOT NULL,
+concluida	BOOL NOT NULL DEFAULT(FALSE),
+
+CONSTRAINT fk_meta_curso FOREIGN KEY (curso_id) REFERENCES curso (id_curso)
+);

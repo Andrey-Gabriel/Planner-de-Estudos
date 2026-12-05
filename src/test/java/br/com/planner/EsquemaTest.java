@@ -32,13 +32,13 @@ class EsquemaTest {
     void insereCursoEMetaERelacionaPorChave() {
         jdbc.update("INSERT INTO curso (nome, plataforma, unidade, total, progresso, ativo) VALUES (?, ?, ?, ?, ?, ?)",
                 "Java COMPLETO", "Udemy", "aulas", 400, 112, true);
-        Long cursoId = jdbc.queryForObject("SELECT id FROM curso WHERE nome = ?", Long.class, "Java COMPLETO");
+        Long cursoId = jdbc.queryForObject("SELECT id_curso FROM curso WHERE nome = ?", Long.class, "Java COMPLETO");
 
         jdbc.update("INSERT INTO meta (curso_id, descricao, valor_alvo, data_limite, concluida) VALUES (?, ?, ?, ?, ?)",
                 cursoId, "Terminar a seção de POO", 150, java.sql.Date.valueOf("2026-12-20"), false);
 
         String nomeDoCursoDaMeta = jdbc.queryForObject(
-                "SELECT c.nome FROM meta m JOIN curso c ON c.id = m.curso_id WHERE m.descricao = ?",
+                "SELECT c.nome FROM meta m JOIN curso c ON c.id_curso = m.curso_id WHERE m.descricao = ?",
                 String.class, "Terminar a seção de POO");
         assertEquals("Java COMPLETO", nomeDoCursoDaMeta);
     }

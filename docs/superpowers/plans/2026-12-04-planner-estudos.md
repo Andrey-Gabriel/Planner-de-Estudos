@@ -48,9 +48,9 @@ Entradas que a spec implica mas que nenhum requisito testa de forma explícita. 
 - Produces: tabelas `curso`, `rodizio`, `meta` (colunas abaixo) e um `JdbcTemplate` configurado para os testes das tarefas seguintes.
 
 **Esquema que Andrey modela** (nomes das colunas fixos, para as tarefas seguintes dependerem deles):
-- `curso(id, nome, plataforma, unidade, total, progresso, ativo)`
-- `rodizio(dia_semana, curso_id)` com `dia_semana` entre 1 e 7 como chave primária, e `curso_id` como chave estrangeira para `curso`
-- `meta(id, curso_id, descricao, valor_alvo, data_limite, concluida)` com chave estrangeira para `curso`
+- `curso(id_curso, nome, plataforma, unidade, total, progresso, ativo)`
+- `rodizio(dia_semana, curso_id)` com `dia_semana` entre 1 e 7 como chave primária, e `curso_id` como chave estrangeira para `curso(id_curso)`
+- `meta(id_meta, curso_id, descricao, valor_alvo, data_limite, concluida)` com chave estrangeira para `curso`
 
 - [ ] **Step 1: [Claude] Criar o projeto Maven** com Spring Boot (`web`, `jdbc`, `mysql-connector-j`, `spring-boot-starter-test`), `PlannerApplication` e `docker-compose.yml` com MySQL 8.0 (bancos `planner` e `planner_test`). `git init` e primeiro commit.
 - [ ] **Step 2: [Andrey] Escrever `schema.sql`** com `CREATE TABLE IF NOT EXISTS` para as três tabelas, chaves e restrições `CHECK` (`progresso >= 0`, `progresso <= total`, `dia_semana BETWEEN 1 AND 7`).
