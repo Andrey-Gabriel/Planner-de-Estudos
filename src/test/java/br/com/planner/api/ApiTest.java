@@ -1,0 +1,125 @@
+package br.com.planner.api;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+// MockMvc faz requisições HTTP de mentira para a aplicação, sem abrir porta de rede.
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+class ApiTest {
+
+    @Autowired MockMvc mvc;
+    @Autowired JdbcTemplate jdbc;
+
+    @BeforeEach
+    void limpaTabelas() {
+        jdbc.update("DELETE FROM rodizio");
+        jdbc.update("DELETE FROM meta");
+        jdbc.update("DELETE FROM curso");
+    }
+
+    // Cria um curso pela API e devolve o id que ela gerou.
+    long criaCurso() throws Exception {
+        mvc.perform(post("/api/cursos").contentType(MediaType.APPLICATION_JSON).content("""
+                        {"nome": "Java COMPLETO", "plataforma": "Udemy", "unidade": "aulas",
+                         "total": 400, "progresso": 0, "ativo": true}
+                        """))
+                .andExpect(status().isCreated());
+        return jdbc.queryForObject("SELECT id_curso FROM curso", Long.class);
+    }
+
+    @Test
+    void progressoAcimaDoTotalDevolve400() throws Exception {
+        long id = criaCurso();
+        mvc.perform(put("/api/cursos/" + id + "/progresso").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"progresso\": 401}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.erro").exists());
+    }
+
+    @Test
+    void atualizaProgresso() throws Exception {
+        long id = criaCurso();
+        mvc.perform(put("/api/cursos/" + id + "/progresso").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"progresso\": 120}"))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/cursos"))
+                .andExpect(jsonPath("$[0].progresso").value(120));
+    }
+
+    @Test
+    void cursoInexistenteDevolve404() throws Exception {
+        mvc.perform(put("/api/cursos/999999/progresso").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"progresso\": 1}"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void diaForaDe1a7Devolve400() throws Exception {
+        long id = criaCurso();
+        mvc.perform(put("/api/rodizio/8").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"cursoId\": " + id + "}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void hojeSemRodizioDevolve200ComDiaLivre() throws Exception {
+        mvc.perform(get("/api/hoje").param("data", "2026-12-12"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.diaLivre").value(true));
+    }
+
+    @Test
+    void fluxoCriaCursoDefineRodizioEConsultaHoje() throws Exception {
+        long id = criaCurso();
+
+        // 2 = terça
+        mvc.perform(put("/api/rodizio/2").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"cursoId\": " + id + "}"))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/rodizio"))
+                .andExpect(jsonPath("$.2").value(id));
+
+        mvc.perform(post("/api/metas").contentType(MediaType.APPLICATION_JSON).content("""
+                        {"cursoId": %d, "descricao": "Terminar POO", "valorAlvo": 10,
+                         "dataLimite": "2026-12-19", "concluido": false}
+                        """.formatted(id)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").exists());
+
+        mvc.perform(get("/api/hoje").param("data", "2026-12-08"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.diaLivre").value(false))
+                .andExpect(jsonPath("$.curso.nome").value("Java COMPLETO"))
+                .andExpect(jsonPath("$.meta.descricao").value("Terminar POO"))
+                .andExpect(jsonPath("$.meta.dataLimite").value("2026-12-19"))
+                .andExpect(jsonPath("$.ritmoPorSessao").value(5));
+    }
+
+    @Test
+    void concluirMetaTiraElaDoHoje() throws Exception {
+        long id = criaCurso();
+        mvc.perform(put("/api/rodizio/2").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"cursoId\": " + id + "}"));
+        mvc.perform(post("/api/metas").contentType(MediaType.APPLICATION_JSON).content("""
+                {"cursoId": %d, "descricao": "POO", "valorAlvo": 10, "dataLimite": "2026-12-19", "concluido": false}
+                """.formatted(id)));
+        long metaId = jdbc.queryForObject("SELECT id_meta FROM meta", Long.class);
+
+        mvc.perform(put("/api/metas/" + metaId + "/concluir"))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/hoje").param("data", "2026-12-08"))
+                .andExpect(jsonPath("$.meta").isEmpty());
+    }
+}
