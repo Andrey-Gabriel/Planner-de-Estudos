@@ -110,6 +110,7 @@ h3 { margin: 24px 0 8px; font-size: 1rem; }
 .dia.selecionado .nome-dia { letter-spacing: 0.06em; text-transform: uppercase; font-size: 0.75rem; }
 .dia.selecionado .curso-dia { font-size: 1.15rem; font-weight: 800; margin-top: 4px; }
 .dia .numero { font-size: 2.2rem; font-weight: 800; line-height: 1; margin-top: 10px; }
+.dia .unidade-numero { font-size: 1.1rem; font-weight: 600; }
 .dia .rodape-dia { font-size: 0.8rem; opacity: 0.85; margin-top: auto; }
 
 /* ---------- Metas do dia ---------- */

@@ -86,7 +86,7 @@ function desenharAvisos(avisos) {
             // O ritmo novo é o do próximo dia deste curso na semana (a API já recalcula com o que faltou).
             const proximo = estado.dias.find(d => d.data >= estado.hojeIso && d.hoje.curso?.id === curso.id
                 && d.hoje.ritmoPorSessao > 0);
-            const ritmo = proximo ? ` O ritmo foi recalculado: ~${proximo.hoje.ritmoPorSessao} ${curso.unidade || 'itens'} por sessão.` : '';
+            const ritmo = proximo ? ` O ritmo foi recalculado: ${proximo.hoje.ritmoPorSessao} ${(curso.unidade || 'itens').toLowerCase()} por sessão.` : '';
             return el('li', `Você perdeu ${nomeDia} (${curso.nome}).${ritmo}`, 'vencida');
         }));
         area.append(el('strong', '✗ Dias perdidos'), lista);
@@ -132,23 +132,30 @@ function desenharSemana() {
         if (hoje.diaLivre) {
             b.append(el('span', 'livre', 'curso-dia'));
         } else {
-            const unidade = hoje.curso.unidade || 'itens';
+            const unidade = (hoje.curso.unidade || 'itens').toLowerCase();
             b.append(el('span', hoje.curso.nome, 'curso-dia'));
             const mostraRitmo = !passado && hoje.meta;
             if (situacao === 'feito') {
-                const meta = ehHoje && hoje.ritmoPorSessao > 0 ? ` de ~${hoje.ritmoPorSessao}` : '';
-                b.append(el('span', ehHoje ? `✓ feito: ${feito}${meta} ${unidade}` : `✓ +${feito} ${unidade}`, 'feito'));
+                const meta = ehHoje && hoje.ritmoPorSessao > 0 ? ` de ${hoje.ritmoPorSessao}` : '';
+                b.append(el('span', ehHoje ? `✓ feito: ${feito}${meta} ${unidade}` : `✓ ${feito} ${unidade}`, 'feito'));
             } else if (situacao === 'perdido') {
                 b.append(el('span', '✗ perdido', 'perdido'));
             }
             if (aberto && mostraRitmo) {
-                b.append(el('span', hoje.ritmoPorSessao > 0 ? `~${hoje.ritmoPorSessao}` : '✓', 'numero'),
+                // Ex.: "8 aulas" em destaque e, embaixo, de qual meta é: "meta de 12/12".
+                const numero = el('span', undefined, 'numero');
+                if (hoje.ritmoPorSessao > 0) {
+                    numero.append(String(hoje.ritmoPorSessao), el('span', ` ${unidade}`, 'unidade-numero'));
+                } else {
+                    numero.append('✓');
+                }
+                b.append(numero,
                     el('span', hoje.ritmoPorSessao > 0
-                        ? `${unidade} ${ehHoje ? 'hoje' : 'neste dia'} para chegar a ${hoje.meta.valorAlvo} até ${formatarData(hoje.meta.dataLimite, false)}`
+                        ? `meta de ${formatarData(hoje.meta.dataLimite, false)}`
                         : 'meta alcançada'),
                     el('span', `${hoje.curso.progresso} de ${hoje.curso.total} no curso`, 'rodape-dia'));
             } else if (mostraRitmo && hoje.ritmoPorSessao > 0) {
-                b.append(el('span', `~${hoje.ritmoPorSessao} ${unidade}`, 'ritmo-dia'));
+                b.append(el('span', `${hoje.ritmoPorSessao} ${unidade}`, 'ritmo-dia'));
             }
         }
 
