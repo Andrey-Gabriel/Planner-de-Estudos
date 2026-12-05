@@ -317,7 +317,14 @@ function irParaEtapa(n) {
         document.getElementById('meta-criada').hidden = true;
     }
     desenharJanela();
-    document.querySelector(`#cadastro [data-etapa="${n}"]`).querySelector('input, select, button')?.focus();
+    focoDaEtapa(n).focus();
+}
+
+// Onde o teclado começa em cada etapa (e não no primeiro ✎ da lista de cursos).
+function focoDaEtapa(n) {
+    if (n === 1) return estado.cursos.length ? document.getElementById('usar-existente') : formCurso.nome;
+    if (n === 2) return document.querySelector('#dias-do-curso input');
+    return formMeta.descricao;
 }
 
 // Conclui a etapa 1 com um curso (novo ou existente) e vai para o rodízio.
@@ -413,6 +420,12 @@ document.getElementById('abrir-cadastro').onclick = abrirAssistente;
 document.getElementById('fechar-cadastro').onclick = () => cadastro.close();
 document.getElementById('concluir-cadastro').onclick = () => cadastro.close();
 cadastro.addEventListener('close', () => {
+    // O ✎ que abriu a janela pode ter sido redesenhado (e sumido); aí o foco ficaria preso na janela
+    // fechada ou cairia no <body>. Nesses casos, volta para o "+ Cadastrar".
+    const foco = document.activeElement;
+    if (!foco || foco === document.body || cadastro.contains(foco)) {
+        document.getElementById('abrir-cadastro').focus();
+    }
     mostrarErro(null);
     editando = null;
     modoEdicao(formCurso, null);
