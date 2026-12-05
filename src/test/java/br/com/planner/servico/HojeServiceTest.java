@@ -37,6 +37,7 @@ class HojeServiceTest {
 
     @BeforeEach
     void preparaCursoNaTerca() {
+        jdbc.update("DELETE FROM rodizio_historico");
         jdbc.update("DELETE FROM rodizio");
         jdbc.update("DELETE FROM registro");
         jdbc.update("DELETE FROM meta");
@@ -83,5 +84,14 @@ class HojeServiceTest {
         registros.somar(java, TERCA, 4);
 
         assertEquals(5, hoje.hoje(TERCA).ritmoPorSessao());
+    }
+
+    @Test
+    void diaPassadoUsaORodizioDaEpoca() {
+        long cnh = cursos.salvar(new Curso(null, "CNH", "Detran", "módulos", 10, 0, true)).getId();
+        rodizio.definir(DayOfWeek.TUESDAY, java, LocalDate.of(2026, 12, 1));
+        rodizio.definir(DayOfWeek.TUESDAY, cnh, LocalDate.of(2026, 12, 10));
+        assertEquals("Java COMPLETO", hoje.hoje(TERCA).curso().getNome());
+        assertEquals("CNH", hoje.hoje(TERCA.plusWeeks(1)).curso().getNome());
     }
 }

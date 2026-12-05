@@ -37,3 +37,16 @@ quantidade	INT NOT NULL,
 PRIMARY KEY (curso_id, data),
 CONSTRAINT fk_registro_curso FOREIGN KEY (curso_id) REFERENCES curso (id_curso)
 );
+
+
+-- Cada mudança do rodízio, com a data a partir da qual vale. curso_id NULL = dia livre.
+-- A tabela rodizio continua sendo "o rodízio de agora"; esta só serve para saber o curso de uma data passada.
+CREATE TABLE IF NOT EXISTS rodizio_historico (
+dia_semana	SMALLINT NOT NULL,
+desde		DATE NOT NULL,
+curso_id	INT NULL,
+
+PRIMARY KEY (dia_semana, desde),
+CONSTRAINT chk_historico_dia CHECK (dia_semana BETWEEN 1 AND 7),
+CONSTRAINT fk_historico_curso FOREIGN KEY (curso_id) REFERENCES curso (id_curso)
+);

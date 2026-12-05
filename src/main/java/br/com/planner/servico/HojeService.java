@@ -35,7 +35,7 @@ public class HojeService {
     public HojeDto hoje(LocalDate data) {
         DayOfWeek dia = data.getDayOfWeek();
 
-        Optional<Long> cursoId = rodizio.cursoDoDia(dia);
+        Optional<Long> cursoId = rodizio.cursoEm(data); // o rodízio que valia nesta data
         if (cursoId.isEmpty()) {
             return new HojeDto(true, null, null, null);
         }

@@ -23,6 +23,7 @@ class EsquemaTest {
     @BeforeEach
     void limpaTabelas() {
         // Ordem importa: primeiro quem aponta para curso (chaves estrangeiras), depois curso.
+        jdbc.update("DELETE FROM rodizio_historico");
         jdbc.update("DELETE FROM rodizio");
         jdbc.update("DELETE FROM registro");
         jdbc.update("DELETE FROM meta");

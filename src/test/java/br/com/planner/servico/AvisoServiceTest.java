@@ -31,6 +31,7 @@ class AvisoServiceTest {
 
     @BeforeEach
     void preparaCurso() {
+        jdbc.update("DELETE FROM rodizio_historico");
         jdbc.update("DELETE FROM rodizio");
         jdbc.update("DELETE FROM registro");
         jdbc.update("DELETE FROM meta");
