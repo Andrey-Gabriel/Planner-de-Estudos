@@ -206,7 +206,7 @@ async function desenharDetalhe() {
         Object.assign(campo, { type: 'number', min: 0, max: curso.total, value: curso.progresso });
         rotulo.append(campo);
         linha.append(rotulo, botao('Salvar', 'primario',
-            () => acao(() => api('PUT', `/api/cursos/${curso.id}/progresso`, { progresso: Number(campo.value), data: estado.hojeIso }))));
+            () => acao(() => api('PUT', `/api/cursos/${curso.id}/progresso`, { progresso: Number(campo.value), data: paraIso(new Date()) }))));
         area.append(linha);
     }
 }
@@ -429,7 +429,9 @@ async function recarregar() {
             const hoje = respostas[i];
             const cursoId = hoje.curso?.id ?? null;
             const feito = registros.find(r => r.cursoId === cursoId && r.data === data)?.quantidade ?? 0;
-            return { data, hoje, feito, situacao: situacaoDoDia(data, hojeIso, cursoId, feito, inicio[cursoId]) };
+            const situacao = situacaoDoDia(data, hojeIso, cursoId, feito, inicio[cursoId]);
+            // Curso sem meta aberta (terminado): não há o que perder.
+            return { data, hoje, feito, situacao: situacao === 'perdido' && !hoje.meta ? null : situacao };
         }),
     };
     document.getElementById('semana-atual').disabled = deslocamento === 0;

@@ -64,4 +64,14 @@ class RegistroRepositoryTest {
         assertTrue(cursos.excluir(java));
         assertTrue(registros.doPeriodo(seg, seg).isEmpty());
     }
+
+    @Test
+    void registroNuncaFicaNegativo() {
+        // Corrigir para menos num dia sem estudo (o erro foi digitado no dia anterior) não gera dia negativo.
+        registros.somar(java, seg, -35);
+        registros.somar(java, seg.plusDays(1), 3);
+        registros.somar(java, seg.plusDays(1), -10);
+        assertEquals(List.of(new Registro(java, seg, 0), new Registro(java, seg.plusDays(1), 0)),
+                registros.doPeriodo(seg, seg.plusDays(1)));
+    }
 }

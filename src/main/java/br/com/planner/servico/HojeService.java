@@ -51,7 +51,7 @@ public class HojeService {
         // abertasDoCurso já vem ordenada por prazo: a primeira é a mais próxima.
         Meta meta = abertas.get(0);
         // O ritmo é o do começo do dia: o que já foi estudado nele não diminui a conta do próprio dia.
-        int feitoAntes = curso.getProgresso() - registros.doDia(curso.getId(), data);
+        int feitoAntes = Math.max(0, curso.getProgresso() - registros.doDia(curso.getId(), data)); // ✎ pode baixar o progresso
         int ritmo = RitmoCalculator.ritmoPorSessao(
                 feitoAntes, meta.getValorAlvo(), dia, data, meta.getDataLimite());
         return new HojeDto(false, curso, meta, ritmo);

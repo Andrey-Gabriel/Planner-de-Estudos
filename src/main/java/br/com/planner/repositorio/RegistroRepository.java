@@ -13,9 +13,10 @@ import java.util.Map;
 public class RegistroRepository {
 
     // Soma no registro do dia; se ainda não existe linha para (curso, data), cria com a quantidade.
+    // GREATEST(0, ...) impede dia negativo: corrigir hoje um erro digitado ontem zera hoje, não "desfaz" ontem.
     // Os "?" nesta ordem: curso_id, data, quantidade. VALUES(quantidade) é o valor que tentamos inserir.
-    private static final String SOMAR = "INSERT INTO registro (curso_id, data, quantidade) VALUES (?, ?, ?) "
-            + "ON DUPLICATE KEY UPDATE quantidade = quantidade + VALUES(quantidade)";
+    private static final String SOMAR = "INSERT INTO registro (curso_id, data, quantidade) VALUES (?, ?, GREATEST(0, ?)) "
+            + "ON DUPLICATE KEY UPDATE quantidade = GREATEST(0, quantidade + ?)";
 
     // Registros entre duas datas (incluídas). Os "?": de, ate.
     private static final String DO_PERIODO = "SELECT curso_id, data, quantidade FROM registro "
@@ -34,7 +35,7 @@ public class RegistroRepository {
     }
 
     public void somar(long cursoId, LocalDate data, int delta) {
-        jdbc.update(SOMAR, cursoId, Date.valueOf(data), delta);
+        jdbc.update(SOMAR, cursoId, Date.valueOf(data), delta, delta);
     }
 
     public int doDia(long cursoId, LocalDate data) {
