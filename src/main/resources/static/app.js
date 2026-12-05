@@ -143,7 +143,9 @@ function desenharSemana() {
             }
             if (aberto && mostraRitmo) {
                 b.append(el('span', hoje.ritmoPorSessao > 0 ? `~${hoje.ritmoPorSessao}` : '✓', 'numero'),
-                    el('span', hoje.ritmoPorSessao > 0 ? `${unidade} ${ehHoje ? 'hoje' : 'neste dia'}` : 'meta alcançada'),
+                    el('span', hoje.ritmoPorSessao > 0
+                        ? `${unidade} ${ehHoje ? 'hoje' : 'neste dia'} para chegar a ${hoje.meta.valorAlvo} até ${formatarData(hoje.meta.dataLimite, false)}`
+                        : 'meta alcançada'),
                     el('span', `${hoje.curso.progresso} de ${hoje.curso.total} no curso`, 'rodape-dia'));
             } else if (mostraRitmo && hoje.ritmoPorSessao > 0) {
                 b.append(el('span', `~${hoje.ritmoPorSessao} ${unidade}`, 'ritmo-dia'));
