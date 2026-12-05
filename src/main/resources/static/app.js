@@ -28,6 +28,7 @@ function mostrarErro(erro) {
         const aqui = erro && (id === 'mensagem-cadastro') === cadastro.open;
         caixa.textContent = aqui ? erro.message : '';
         caixa.hidden = !aqui;
+        if (aqui) caixa.scrollIntoView({ block: 'nearest' }); // com a janela rolada, o topo pode estar fora de vista
     }
 }
 
@@ -79,6 +80,8 @@ function desenharSemana(dias, hojeIso) {
             selecionado = data;
             desenharSemana(dias, hojeIso);
             desenharDetalhe(dias[i], i, hojeIso);
+            // redesenhar troca os botões; devolve o foco ao dia clicado para quem usa teclado
+            document.querySelector('.dia.selecionado').focus();
         };
         const item = el('li');
         item.append(botao);
