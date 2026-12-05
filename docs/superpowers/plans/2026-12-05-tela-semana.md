@@ -28,7 +28,7 @@
 
 ---
 
-### Tarefa 1: Funções puras da semana
+### Task 1: Funções puras da semana
 
 **Files:**
 - Create: `src/main/resources/static/semana.js`
@@ -53,7 +53,7 @@
 - [ ] **Step 4: Rodar de novo.** Esperado: termina sem erro e imprime `OK`.
 - [ ] **Step 5: Commit** (`feat: funções da semana para a tela`).
 
-### Tarefa 2: Calendário, detalhe do dia e janela de cadastro
+### Task 2: Calendário, detalhe do dia e janela de cadastro
 
 **Files:**
 - Modify: `src/main/resources/static/index.html` (reescrever o corpo), `app.css`, `app.js`
