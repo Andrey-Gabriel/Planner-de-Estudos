@@ -210,20 +210,31 @@ function cartaoDeMeta(meta, curso, unidade) {
     return cartao;
 }
 
-// ---------- Janela de cadastro e edição ----------
+// ---------- Janela de cadastro: etapas e edição ----------
 
-function desenharCursos() {
-    document.getElementById('lista-cursos').replaceChildren(...estado.cursos.map(c => {
-        const item = el('li');
-        item.style.setProperty('--cor', corDoCurso(c.id));
-        item.append(el('span', undefined, 'ponto'),
-            el('span', c.ativo ? c.nome : `${c.nome} (inativo)`, 'nome'),
-            el('span', `${c.progresso}/${c.total} ${c.unidade || ''}`, 'suave'),
-            botao('✎', 'icone', () => editarCurso(c), `Editar o curso ${c.nome}`));
-        return item;
-    }));
+// Assistente: etapa aberta, até onde já foi liberado e o curso escolhido na etapa 1.
+let assistente = { etapa: 1, liberada: 1, cursoId: null };
+let editando = null; // null (assistente), 'curso' ou 'meta' (edição direta pelo ✎, sem etapas)
 
-    const select = formMeta.cursoId;
+const TEXTOS = {
+    'form-curso': { novo: 'Novo curso', editar: 'Editar curso', salvar: 'Salvar e continuar →' },
+    'form-meta': { novo: 'Nova meta', editar: 'Editar meta', salvar: 'Adicionar meta' },
+};
+
+// Liga ou desliga o modo de edição de um formulário (id guardado em dataset.id).
+function modoEdicao(form, id) {
+    const t = TEXTOS[form.id];
+    const comId = id != null;
+    if (!comId) form.reset();
+    form.dataset.id = comId ? id : '';
+    form.classList.toggle('editando', comId);
+    form.querySelector('h3').textContent = comId ? t.editar : t.novo;
+    form.querySelector('[data-papel=salvar]').textContent = comId ? 'Salvar alterações' : t.salvar;
+    form.querySelector('[data-papel=excluir]').hidden = !comId;
+    form.querySelector('[data-papel=cancelar]').hidden = !comId;
+}
+
+function opcoesDeCursos(select) {
     const escolhido = select.value;
     select.replaceChildren(...estado.cursos.map(c => {
         const opcao = el('option', c.nome);
@@ -233,68 +244,107 @@ function desenharCursos() {
     if (escolhido) select.value = escolhido;
 }
 
-function desenharRodizio() {
-    const area = document.getElementById('rodizio');
-    area.replaceChildren();
-    DIAS.forEach((nome, i) => {
+// Uma caixa de marcar por dia: marcada se o dia é deste curso; se for de outro, mostra de quem é.
+function desenharDiasDoCurso(container, cursoId) {
+    container.style.setProperty('--cor', corDoCurso(cursoId));
+    container.replaceChildren(...DIAS.map((nome, i) => {
         const dia = i + 1;
-        const select = el('select');
-        select.id = `dia-${dia}`;
-        const nenhum = el('option', '— nenhum —');
-        nenhum.value = '';
-        select.append(nenhum);
-        estado.cursos.forEach(c => {
-            const opcao = el('option', c.nome);
-            opcao.value = c.id;
-            select.append(opcao);
-        });
-        select.value = estado.rodizio[dia] ?? '';
-        select.onchange = () => acao(() => select.value
-            ? api('PUT', `/api/rodizio/${dia}`, { cursoId: Number(select.value) })
-            : api('DELETE', `/api/rodizio/${dia}`));
+        const dono = estado.rodizio[dia];
+        const caixa = el('input');
+        Object.assign(caixa, { type: 'checkbox', checked: dono === cursoId });
+        caixa.dataset.dia = dia;
+        caixa.onchange = async () => {
+            await acao(() => caixa.checked
+                ? api('PUT', `/api/rodizio/${dia}`, { cursoId })
+                : api('DELETE', `/api/rodizio/${dia}`));
+            container.querySelector(`[data-dia="${dia}"]`)?.focus(); // a lista foi redesenhada
+        };
+        const rotulo = el('label');
+        rotulo.append(caixa, el('span', nome));
+        if (dono != null && dono !== cursoId) rotulo.append(el('span', `(hoje: ${cursoPorId(dono)?.nome ?? '?'})`, 'dono'));
+        return rotulo;
+    }));
+}
 
-        const rotulo = el('label', nome);
-        rotulo.htmlFor = select.id;
-        area.append(rotulo, select);
+// Redesenha a janela inteira a partir de `estado`, `assistente` e `editando`.
+function desenharJanela() {
+    document.getElementById('lista-cursos').replaceChildren(...estado.cursos.map(c => {
+        const item = el('li');
+        item.style.setProperty('--cor', corDoCurso(c.id));
+        item.append(el('span', undefined, 'ponto'),
+            el('span', c.ativo ? c.nome : `${c.nome} (inativo)`, 'nome'),
+            el('span', `${c.progresso}/${c.total} ${c.unidade || ''}`, 'suave'),
+            botao('✎', 'icone', () => editarCurso(c), `Editar o curso ${c.nome}`));
+        return item;
+    }));
+    opcoesDeCursos(document.getElementById('usar-existente'));
+    opcoesDeCursos(formMeta.cursoId);
+
+    // Se o curso escolhido foi excluído, o assistente volta para a etapa 1.
+    if (assistente.cursoId != null && !cursoPorId(assistente.cursoId)) assistente = { etapa: 1, liberada: 1, cursoId: null };
+
+    const etapa = editando === 'curso' ? 1 : editando === 'meta' ? 3 : assistente.etapa;
+    document.getElementById('titulo-cadastro').textContent = editando ? 'Editar' : 'Cadastrar';
+    document.getElementById('etapas').hidden = !!editando;
+    document.querySelectorAll('#etapas [data-ir]').forEach(b => {
+        const n = Number(b.dataset.ir);
+        b.disabled = n > assistente.liberada;
+        b.classList.toggle('feita', n < assistente.liberada);
+        if (n === etapa) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
     });
+    document.querySelectorAll('#cadastro [data-etapa]').forEach(s => { s.hidden = Number(s.dataset.etapa) !== etapa; });
+
+    document.getElementById('bloco-lista').hidden = !!editando;
+    document.getElementById('bloco-existente').hidden = !!editando || estado.cursos.length === 0;
+    document.getElementById('fim-assistente').hidden = !!editando;
+    if (editando) document.getElementById('meta-criada').hidden = true;
+
+    const diasEdicao = document.getElementById('dias-edicao');
+    diasEdicao.hidden = editando !== 'curso';
+    if (editando === 'curso') desenharDiasDoCurso(document.getElementById('dias-do-curso-edicao'), Number(formCurso.dataset.id));
+
+    if (!editando && etapa === 2) {
+        document.getElementById('titulo-etapa-2').textContent = `Em quais dias você estuda ${cursoPorId(assistente.cursoId).nome}?`;
+        desenharDiasDoCurso(document.getElementById('dias-do-curso'), assistente.cursoId);
+    }
 }
 
-const TEXTOS = {
-    'form-curso': { novo: 'Novo curso', editar: 'Editar curso', salvar: 'Adicionar curso' },
-    'form-meta': { novo: 'Nova meta', editar: 'Editar meta', salvar: 'Adicionar meta' },
-};
-
-// Liga ou desliga o modo de edição de um formulário (id guardado em dataset.id).
-function modoEdicao(form, id) {
-    const t = TEXTOS[form.id];
-    const editando = id != null;
-    if (!editando) form.reset();
-    form.dataset.id = editando ? id : '';
-    form.classList.toggle('editando', editando);
-    form.querySelector('h3').textContent = editando ? t.editar : t.novo;
-    form.querySelector('[data-papel=salvar]').textContent = editando ? 'Salvar alterações' : t.salvar;
-    form.querySelector('[data-papel=excluir]').hidden = !editando;
-    form.querySelector('[data-papel=cancelar]').hidden = !editando;
+function irParaEtapa(n) {
+    if (n > assistente.liberada) return;
+    assistente.etapa = n;
+    if (n === 3) {
+        formMeta.cursoId.value = assistente.cursoId;
+        document.getElementById('meta-criada').hidden = true;
+    }
+    desenharJanela();
+    document.querySelector(`#cadastro [data-etapa="${n}"]`).querySelector('input, select, button')?.focus();
 }
 
-// Sai do modo de edição e devolve o foco ao formulário: o botão clicado (Excluir/Cancelar) acabou de sumir.
-function sairDaEdicao(form) {
-    modoEdicao(form, null);
-    form.querySelector('input, select').focus();
+// Conclui a etapa 1 com um curso (novo ou existente) e vai para o rodízio.
+function escolherCurso(id) {
+    assistente.cursoId = id;
+    assistente.liberada = Math.max(assistente.liberada, 2);
+    irParaEtapa(2);
 }
 
-function abrirJanela(form) {
+function abrirJanela() {
     if (!cadastro.open) {
         mostrarErro(null);
         cadastro.showModal();
     }
-    if (form) {
-        form.scrollIntoView({ block: 'start' });
-        form.querySelector('input, select').focus();
-    }
+}
+
+function abrirAssistente() {
+    editando = null;
+    modoEdicao(formCurso, null);
+    modoEdicao(formMeta, null);
+    assistente = { etapa: 1, liberada: 1, cursoId: null };
+    abrirJanela();
+    irParaEtapa(1);
 }
 
 function editarCurso(c) {
+    editando = 'curso';
     modoEdicao(formCurso, c.id);
     formCurso.nome.value = c.nome;
     formCurso.plataforma.value = c.plataforma || '';
@@ -302,22 +352,28 @@ function editarCurso(c) {
     formCurso.total.value = c.total;
     formCurso.progresso.value = c.progresso;
     formCurso.ativo.checked = c.ativo;
-    abrirJanela(formCurso);
+    abrirJanela();
+    desenharJanela();
+    formCurso.nome.focus();
 }
 
 function editarMeta(m) {
+    editando = 'meta';
     modoEdicao(formMeta, m.id);
     formMeta.cursoId.value = m.cursoId;
     formMeta.descricao.value = m.descricao || '';
     formMeta.valorAlvo.value = m.valorAlvo;
     formMeta.dataLimite.value = m.dataLimite;
-    abrirJanela(formMeta);
+    abrirJanela();
+    desenharJanela();
+    formMeta.cursoId.focus();
 }
 
+// "+ Nova meta" na tela principal: assistente já na etapa 3, com o curso do dia.
 function novaMeta(cursoId) {
-    modoEdicao(formMeta, null);
-    formMeta.cursoId.value = cursoId;
-    abrirJanela(formMeta);
+    abrirAssistente();
+    assistente = { etapa: 3, liberada: 3, cursoId };
+    irParaEtapa(3);
 }
 
 // ---------- Fluxo ----------
@@ -335,8 +391,7 @@ async function recarregar() {
 
     desenharAvisos(avisos);
     desenharSemana();
-    desenharCursos();
-    desenharRodizio();
+    desenharJanela();
     await desenharDetalhe();
 }
 
@@ -354,20 +409,26 @@ async function acao(fn) {
     return ok;
 }
 
-document.getElementById('abrir-cadastro').onclick = () => {
-    modoEdicao(formCurso, null);
-    modoEdicao(formMeta, null);
-    abrirJanela(null);
-};
+document.getElementById('abrir-cadastro').onclick = abrirAssistente;
 document.getElementById('fechar-cadastro').onclick = () => cadastro.close();
+document.getElementById('concluir-cadastro').onclick = () => cadastro.close();
 cadastro.addEventListener('close', () => {
     mostrarErro(null);
+    editando = null;
     modoEdicao(formCurso, null);
     modoEdicao(formMeta, null);
 });
 
+document.querySelectorAll('#etapas [data-ir]').forEach(b => { b.onclick = () => irParaEtapa(Number(b.dataset.ir)); });
+document.getElementById('usar-curso').onclick = () => escolherCurso(Number(document.getElementById('usar-existente').value));
+document.getElementById('ir-meta').onclick = () => {
+    assistente.liberada = 3;
+    irParaEtapa(3);
+};
+
+// Na edição direta, "Cancelar edição" só fecha a janela (o foco volta para o ✎ que a abriu).
 for (const form of [formCurso, formMeta]) {
-    form.querySelector('[data-papel=cancelar]').onclick = () => sairDaEdicao(form);
+    form.querySelector('[data-papel=cancelar]').onclick = () => cadastro.close();
 }
 
 formCurso.onsubmit = async evento => {
@@ -382,8 +443,14 @@ formCurso.onsubmit = async evento => {
         progresso: Number(f.progresso.value),
         ativo: f.ativo.checked,
     };
-    if (await acao(() => id ? api('PUT', `/api/cursos/${id}`, corpo) : api('POST', '/api/cursos', corpo))) {
+    if (id) {
+        if (await acao(() => api('PUT', `/api/cursos/${id}`, corpo))) cadastro.close();
+        return;
+    }
+    let novo;
+    if (await acao(async () => { novo = await api('POST', '/api/cursos', corpo); })) {
         modoEdicao(f, null);
+        escolherCurso(novo.id);
     }
 };
 
@@ -398,8 +465,15 @@ formMeta.onsubmit = async evento => {
         dataLimite: f.dataLimite.value,
         concluido: false,
     };
-    if (await acao(() => id ? api('PUT', `/api/metas/${id}`, corpo) : api('POST', '/api/metas', corpo))) {
+    if (id) {
+        if (await acao(() => api('PUT', `/api/metas/${id}`, corpo))) cadastro.close();
+        return;
+    }
+    if (await acao(() => api('POST', '/api/metas', corpo))) {
         modoEdicao(f, null);
+        f.cursoId.value = corpo.cursoId; // pronto para outra meta do mesmo curso
+        document.getElementById('meta-criada').hidden = false;
+        f.descricao.focus();
     }
 };
 
@@ -407,8 +481,6 @@ formMeta.onsubmit = async evento => {
 formCurso.querySelector('[data-papel=excluir]').onclick = async () => {
     const id = Number(formCurso.dataset.id);
     const curso = cursoPorId(id);
-    // Se uma meta deste curso estiver aberta para edição, ela vai sumir junto com o curso.
-    const metaDoCurso = formMeta.dataset.id && Number(formMeta.cursoId.value) === id;
     try {
         const metas = await api('GET', `/api/metas?cursoId=${id}`);
         const diasNoRodizio = Object.entries(estado.rodizio)
@@ -421,16 +493,13 @@ formCurso.querySelector('[data-papel=excluir]').onclick = async () => {
         mostrarErro(e);
         return;
     }
-    if (await acao(() => api('DELETE', `/api/cursos/${id}`))) {
-        if (metaDoCurso) modoEdicao(formMeta, null);
-        sairDaEdicao(formCurso);
-    }
+    if (await acao(() => api('DELETE', `/api/cursos/${id}`))) cadastro.close();
 };
 
 formMeta.querySelector('[data-papel=excluir]').onclick = async () => {
     const id = formMeta.dataset.id;
     if (!confirm(`Excluir a meta "${formMeta.descricao.value || 'sem descrição'}"?`)) return;
-    if (await acao(() => api('DELETE', `/api/metas/${id}`))) sairDaEdicao(formMeta);
+    if (await acao(() => api('DELETE', `/api/metas/${id}`))) cadastro.close();
 };
 
 recarregar().catch(mostrarErro);

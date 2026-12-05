@@ -32,45 +32,78 @@
         <button id="fechar-cadastro" class="secundario">Fechar</button>
     </div>
 
+    <ol id="etapas" class="etapas" aria-label="Etapas do cadastro">
+        <li><button type="button" data-ir="1"><span class="num">1</span> Curso</button></li>
+        <li><button type="button" data-ir="2"><span class="num">2</span> Rodízio</button></li>
+        <li><button type="button" data-ir="3"><span class="num">3</span> Meta</button></li>
+    </ol>
+
     <p id="mensagem-cadastro" class="erro" role="alert" hidden></p>
 
-    <h3>Cursos</h3>
-    <ul id="lista-cursos" class="lista-cursos"></ul>
-
-    <form id="form-curso">
-        <h3 id="titulo-form-curso">Novo curso</h3>
-        <label>Nome <input name="nome" required maxlength="100"></label>
-        <label>Plataforma <input name="plataforma" maxlength="100"></label>
-        <label>Unidade <input name="unidade" placeholder="aulas, módulos…" maxlength="100"></label>
-        <div class="lado-a-lado">
-            <label>Total <input name="total" type="number" min="1" required></label>
-            <label>Progresso atual <input name="progresso" type="number" min="0" value="0" required></label>
+    <section data-etapa="1">
+        <div id="bloco-lista">
+            <h3>Cursos</h3>
+            <ul id="lista-cursos" class="lista-cursos"></ul>
         </div>
-        <label class="linha"><input name="ativo" type="checkbox" checked> Ativo</label>
+
+        <div id="bloco-existente" class="bloco">
+            <label>Usar um curso existente <select id="usar-existente"></select></label>
+            <button type="button" id="usar-curso" class="primario">Usar este curso →</button>
+        </div>
+
+        <form id="form-curso">
+            <h3 id="titulo-form-curso">Novo curso</h3>
+            <label>Nome <input name="nome" required maxlength="100"></label>
+            <label>Plataforma <input name="plataforma" maxlength="100"></label>
+            <label>Unidade <input name="unidade" placeholder="aulas, módulos…" maxlength="100"></label>
+            <div class="lado-a-lado">
+                <label>Total <input name="total" type="number" min="1" required></label>
+                <label>Progresso atual <input name="progresso" type="number" min="0" value="0" required></label>
+            </div>
+            <label class="linha"><input name="ativo" type="checkbox" checked> Ativo</label>
+            <div class="botoes">
+                <button class="primario" data-papel="salvar">Salvar e continuar →</button>
+                <button type="button" class="perigo" data-papel="excluir" hidden>Excluir curso</button>
+                <button type="button" class="secundario" data-papel="cancelar" hidden>Cancelar edição</button>
+            </div>
+        </form>
+
+        <div id="dias-edicao" hidden>
+            <h3>Dias no rodízio</h3>
+            <p class="suave">Cada mudança é salva na hora.</p>
+            <div id="dias-do-curso-edicao" class="dias"></div>
+        </div>
+    </section>
+
+    <section data-etapa="2" hidden>
+        <h3 id="titulo-etapa-2">Em quais dias você estuda?</h3>
+        <p class="suave">Cada mudança é salva na hora. Marcar um dia que já tem outro curso troca o curso daquele dia.</p>
+        <div id="dias-do-curso" class="dias"></div>
         <div class="botoes">
-            <button class="primario" data-papel="salvar">Adicionar curso</button>
-            <button type="button" class="perigo" data-papel="excluir" hidden>Excluir curso</button>
-            <button type="button" class="secundario" data-papel="cancelar" hidden>Cancelar edição</button>
+            <button type="button" id="ir-meta" class="primario">Próximo →</button>
         </div>
-    </form>
+    </section>
 
-    <h3>Rodízio</h3>
-    <div id="rodizio"></div>
-
-    <form id="form-meta">
-        <h3 id="titulo-form-meta">Nova meta</h3>
-        <label>Curso <select name="cursoId" required></select></label>
-        <label>Descrição <input name="descricao" maxlength="255"></label>
-        <div class="lado-a-lado">
-            <label>Chegar até (valor alvo) <input name="valorAlvo" type="number" min="1" required></label>
-            <label>Prazo <input name="dataLimite" type="date" required></label>
+    <section data-etapa="3" hidden>
+        <form id="form-meta">
+            <h3 id="titulo-form-meta">Nova meta</h3>
+            <label>Curso <select name="cursoId" required></select></label>
+            <label>Descrição <input name="descricao" maxlength="255"></label>
+            <div class="lado-a-lado">
+                <label>Chegar até (valor alvo) <input name="valorAlvo" type="number" min="1" required></label>
+                <label>Prazo <input name="dataLimite" type="date" required></label>
+            </div>
+            <div class="botoes">
+                <button class="primario" data-papel="salvar">Adicionar meta</button>
+                <button type="button" class="perigo" data-papel="excluir" hidden>Excluir meta</button>
+                <button type="button" class="secundario" data-papel="cancelar" hidden>Cancelar edição</button>
+            </div>
+        </form>
+        <p id="meta-criada" class="sucesso" role="status" hidden>✓ Meta criada. Você pode criar outra ou concluir.</p>
+        <div id="fim-assistente" class="botoes">
+            <button type="button" id="concluir-cadastro" class="secundario">Concluir</button>
         </div>
-        <div class="botoes">
-            <button class="primario" data-papel="salvar">Adicionar meta</button>
-            <button type="button" class="perigo" data-papel="excluir" hidden>Excluir meta</button>
-            <button type="button" class="secundario" data-papel="cancelar" hidden>Cancelar edição</button>
-        </div>
-    </form>
+    </section>
 </dialog>
 
 <script src="semana.js"></script>
