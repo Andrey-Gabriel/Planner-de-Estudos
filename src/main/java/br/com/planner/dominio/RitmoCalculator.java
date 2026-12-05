@@ -2,9 +2,11 @@ package br.com.planner.dominio;
 
 import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.util.Set;
 
 public class RitmoCalculator {
-    public static int ritmoPorSessao(int feito, int alvo, DayOfWeek diaDeEstudo, LocalDate hoje, LocalDate limite) {
+    // diasDeEstudo: todos os dias da semana do curso no rodízio (terça e quinta contam as duas sessões).
+    public static int ritmoPorSessao(int feito, int alvo, Set<DayOfWeek> diasDeEstudo, LocalDate hoje, LocalDate limite) {
         int falta = alvo - feito;
         int sessoes = 0;
 
@@ -12,7 +14,7 @@ public class RitmoCalculator {
             return 0;
         }
         for(LocalDate dia = hoje; !dia.isAfter(limite); dia = dia.plusDays(1)) {
-            if(dia.getDayOfWeek() == diaDeEstudo) {
+            if(diasDeEstudo.contains(dia.getDayOfWeek())) {
                 sessoes++;
             }
         }

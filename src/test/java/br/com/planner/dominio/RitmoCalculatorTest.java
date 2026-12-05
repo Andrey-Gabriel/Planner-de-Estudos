@@ -3,6 +3,7 @@ package br.com.planner.dominio;
 import org.junit.jupiter.api.Test;
 
 import java.time.DayOfWeek;
+import java.util.Set;
 import java.time.LocalDate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -16,23 +17,29 @@ class RitmoCalculatorTest {
 
     @Test
     void duasTercasAteSabado() {
-        assertEquals(5, RitmoCalculator.ritmoPorSessao(0, 10, DayOfWeek.TUESDAY, HOJE, LIMITE));
+        assertEquals(5, RitmoCalculator.ritmoPorSessao(0, 10, Set.of(DayOfWeek.TUESDAY), HOJE, LIMITE));
     }
 
     @Test
     void arredondaParaCima() {
         // 11 / 2 = 5,5 → 6 (é melhor sobrar folga do que faltar)
-        assertEquals(6, RitmoCalculator.ritmoPorSessao(0, 11, DayOfWeek.TUESDAY, HOJE, LIMITE));
+        assertEquals(6, RitmoCalculator.ritmoPorSessao(0, 11, Set.of(DayOfWeek.TUESDAY), HOJE, LIMITE));
     }
 
     @Test
     void metaJaCumprida() {
-        assertEquals(0, RitmoCalculator.ritmoPorSessao(10, 10, DayOfWeek.TUESDAY, HOJE, LIMITE));
+        assertEquals(0, RitmoCalculator.ritmoPorSessao(10, 10, Set.of(DayOfWeek.TUESDAY), HOJE, LIMITE));
     }
 
     @Test
     void prazoVencidoDevolveTudoQueFalta() {
         LocalDate ontem = HOJE.minusDays(1);
-        assertEquals(7, RitmoCalculator.ritmoPorSessao(3, 10, DayOfWeek.TUESDAY, HOJE, ontem));
+        assertEquals(7, RitmoCalculator.ritmoPorSessao(3, 10, Set.of(DayOfWeek.TUESDAY), HOJE, ontem));
+    }
+
+    @Test
+    void cursoEmDoisDiasDivideEntreTodasAsSessoes() {
+        // Terça e quinta de 08/12 a 19/12: 08, 10, 15 e 17 → 4 sessões; 10 / 4 = 2,5 → 3.
+        assertEquals(3, RitmoCalculator.ritmoPorSessao(0, 10, Set.of(DayOfWeek.TUESDAY, DayOfWeek.THURSDAY), HOJE, LIMITE));
     }
 }

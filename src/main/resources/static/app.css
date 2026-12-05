@@ -108,7 +108,7 @@ h3 { margin: 24px 0 8px; font-size: 1rem; }
 .dia .perdido { font-size: 0.85rem; color: var(--alerta); font-weight: 600; }
 .dia.selecionado .feito, .dia.selecionado .perdido { color: inherit; }
 .dia.livre { color: var(--suave); }
-.dia.passado { opacity: 0.5; }
+.dia.passado { opacity: 0.75; }
 
 .dia.selecionado { background: var(--botao); color: var(--botao-texto); opacity: 1; }
 .dia.selecionado .nome-dia { color: inherit; }

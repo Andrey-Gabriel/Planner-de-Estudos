@@ -94,4 +94,11 @@ class HojeServiceTest {
         assertEquals("Java COMPLETO", hoje.hoje(TERCA).curso().getNome());
         assertEquals("CNH", hoje.hoje(TERCA.plusWeeks(1)).curso().getNome());
     }
+
+    @Test
+    void ritmoContaTodosOsDiasDoCursoNoRodizio() {
+        rodizio.definir(DayOfWeek.THURSDAY, java, LocalDate.of(2026, 12, 1));
+        metas.salvar(new Meta(null, java, "perto", 10, LocalDate.of(2026, 12, 19), false));
+        assertEquals(3, hoje.hoje(TERCA).ritmoPorSessao()); // 4 sessões (terças e quintas), não 2
+    }
 }

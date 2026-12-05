@@ -180,7 +180,9 @@ function desenharResumo() {
     })));
     const area = document.getElementById('resumo-semana');
     area.hidden = !cursos.length && !feitos && !perdidos;
-    const partes = cursos.map(c => `${c.nome} ${c.feito} de ${c.previsto} ${c.unidade}`);
+    // Numa semana já passada, o previsto (calculado com o progresso de agora) não faz sentido: só o feito.
+    const passada = deslocamento < 0;
+    const partes = cursos.map(c => passada ? `${c.nome} ${c.feito} ${c.unidade}` : `${c.nome} ${c.feito} de ${c.previsto} ${c.unidade}`);
     if (feitos) partes.push(`${feitos} ${feitos === 1 ? 'dia feito' : 'dias feitos'}`);
     if (perdidos) partes.push(`${perdidos} ${perdidos === 1 ? 'perdido' : 'perdidos'}`);
     area.replaceChildren(el('strong', deslocamento === 0 ? 'Esta semana: ' : 'Na semana: '), partes.join(' · '));

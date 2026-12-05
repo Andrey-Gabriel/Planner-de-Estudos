@@ -11,8 +11,10 @@ import org.springframework.stereotype.Service;
 
 import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 // Junta rodízio, curso e metas para responder "o que eu estudo hoje?".
 @Service
@@ -52,8 +54,12 @@ public class HojeService {
         Meta meta = abertas.get(0);
         // O ritmo é o do começo do dia: o que já foi estudado nele não diminui a conta do próprio dia.
         int feitoAntes = Math.max(0, curso.getProgresso() - registros.doDia(curso.getId(), data)); // ✎ pode baixar o progresso
+        // As sessões são todos os dias do curso no rodízio atual, mais o próprio dia
+        // (que pode ser de um rodízio antigo, numa data passada).
+        Set<DayOfWeek> dias = EnumSet.of(dia);
+        rodizio.listar().forEach((d, c) -> { if (c.equals(curso.getId())) dias.add(d); });
         int ritmo = RitmoCalculator.ritmoPorSessao(
-                feitoAntes, meta.getValorAlvo(), dia, data, meta.getDataLimite());
+                feitoAntes, meta.getValorAlvo(), dias, data, meta.getDataLimite());
         return new HojeDto(false, curso, meta, ritmo);
     }
 }

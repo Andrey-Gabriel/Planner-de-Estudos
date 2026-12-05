@@ -21,7 +21,7 @@ assert.equal(diasAte('2026-12-19', '2026-12-08'), 11);
 assert.equal(diasAte('2026-12-07', '2026-12-08'), -1);
 assert.equal(diasAte('2027-01-01', '2026-12-31'), 1);
 
-// Cor do curso: paleta fixa de 6 cores frias, escolhida pelo id.
+// Cor do curso: paleta fixa de 6 cores, escolhida pelo id.
 assert.equal(corDoCurso(1), '#c9b458');
 assert.equal(corDoCurso(6), corDoCurso(0));
 assert.equal(new Set([0, 1, 2, 3, 4, 5].map(corDoCurso)).size, 6);

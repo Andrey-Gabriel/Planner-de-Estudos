@@ -49,6 +49,8 @@ public class RodizioRepository {
         this.jdbc = jdbc;
     }
 
+    // @Transactional aqui também: chamar o método de baixo pelo "this" não passa pelo Spring.
+    @Transactional
     public void definir(DayOfWeek dia, long cursoId) {
         definir(dia, cursoId, LocalDate.now());
     }
@@ -87,6 +89,7 @@ public class RodizioRepository {
         return rodizio;
     }
 
+    @Transactional
     public void limpar(DayOfWeek dia) {
         limpar(dia, LocalDate.now());
     }
