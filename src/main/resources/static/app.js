@@ -277,6 +277,12 @@ function modoEdicao(form, id) {
     form.querySelector('[data-papel=cancelar]').hidden = !editando;
 }
 
+// Sai do modo de edição e devolve o foco ao formulário: o botão clicado (Excluir/Cancelar) acabou de sumir.
+function sairDaEdicao(form) {
+    modoEdicao(form, null);
+    form.querySelector('input, select').focus();
+}
+
 function abrirJanela(form) {
     if (!cadastro.open) {
         mostrarErro(null);
@@ -361,7 +367,7 @@ cadastro.addEventListener('close', () => {
 });
 
 for (const form of [formCurso, formMeta]) {
-    form.querySelector('[data-papel=cancelar]').onclick = () => modoEdicao(form, null);
+    form.querySelector('[data-papel=cancelar]').onclick = () => sairDaEdicao(form);
 }
 
 formCurso.onsubmit = async evento => {
@@ -401,6 +407,8 @@ formMeta.onsubmit = async evento => {
 formCurso.querySelector('[data-papel=excluir]').onclick = async () => {
     const id = Number(formCurso.dataset.id);
     const curso = cursoPorId(id);
+    // Se uma meta deste curso estiver aberta para edição, ela vai sumir junto com o curso.
+    const metaDoCurso = formMeta.dataset.id && Number(formMeta.cursoId.value) === id;
     try {
         const metas = await api('GET', `/api/metas?cursoId=${id}`);
         const diasNoRodizio = Object.entries(estado.rodizio)
@@ -413,13 +421,16 @@ formCurso.querySelector('[data-papel=excluir]').onclick = async () => {
         mostrarErro(e);
         return;
     }
-    if (await acao(() => api('DELETE', `/api/cursos/${id}`))) modoEdicao(formCurso, null);
+    if (await acao(() => api('DELETE', `/api/cursos/${id}`))) {
+        if (metaDoCurso) modoEdicao(formMeta, null);
+        sairDaEdicao(formCurso);
+    }
 };
 
 formMeta.querySelector('[data-papel=excluir]').onclick = async () => {
     const id = formMeta.dataset.id;
     if (!confirm(`Excluir a meta "${formMeta.descricao.value || 'sem descrição'}"?`)) return;
-    if (await acao(() => api('DELETE', `/api/metas/${id}`))) modoEdicao(formMeta, null);
+    if (await acao(() => api('DELETE', `/api/metas/${id}`))) sairDaEdicao(formMeta);
 };
 
 recarregar().catch(mostrarErro);
