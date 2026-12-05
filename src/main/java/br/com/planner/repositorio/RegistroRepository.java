@@ -24,6 +24,9 @@ public class RegistroRepository {
     // O primeiro dia com registro de cada curso.
     private static final String INICIO_POR_CURSO = "SELECT curso_id, MIN(data) AS inicio FROM registro GROUP BY curso_id";
 
+    // Quanto foi estudado de um curso num dia (0 se não há registro). Os "?": curso_id, data.
+    private static final String DO_DIA = "SELECT COALESCE(SUM(quantidade), 0) FROM registro WHERE curso_id = ? AND data = ?";
+
     private final JdbcTemplate jdbc;
 
     public RegistroRepository(JdbcTemplate jdbc) {
@@ -32,6 +35,10 @@ public class RegistroRepository {
 
     public void somar(long cursoId, LocalDate data, int delta) {
         jdbc.update(SOMAR, cursoId, Date.valueOf(data), delta);
+    }
+
+    public int doDia(long cursoId, LocalDate data) {
+        return jdbc.queryForObject(DO_DIA, Integer.class, cursoId, Date.valueOf(data));
     }
 
     public List<Registro> doPeriodo(LocalDate de, LocalDate ate) {

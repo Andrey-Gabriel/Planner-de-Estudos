@@ -27,3 +27,16 @@ assert.equal(corDoCurso(6), corDoCurso(0));
 assert.equal(new Set([0, 1, 2, 3, 4, 5].map(corDoCurso)).size, 6);
 
 console.log('OK');
+
+// situacaoDoDia(data, hoje, cursoId, quantidade, inicioDoCurso)
+const { situacaoDoDia } = require('../../main/resources/static/semana.js');
+assert.equal(situacaoDoDia('2026-12-07', '2026-12-10', 1, 5, '2026-12-01'), 'feito');
+assert.equal(situacaoDoDia('2026-12-10', '2026-12-10', 1, 5, '2026-12-01'), 'feito');   // hoje com registro
+assert.equal(situacaoDoDia('2026-12-07', '2026-12-10', 1, 0, '2026-12-01'), 'perdido'); // corrigido para 0
+assert.equal(situacaoDoDia('2026-12-07', '2026-12-10', 1, 0, '2026-12-07'), 'perdido'); // no dia do início
+assert.equal(situacaoDoDia('2026-12-07', '2026-12-10', 1, 0, '2026-12-08'), null);      // antes do início
+assert.equal(situacaoDoDia('2026-12-07', '2026-12-10', 1, 0, undefined), null);         // curso sem histórico
+assert.equal(situacaoDoDia('2026-12-10', '2026-12-10', 1, 0, '2026-12-01'), null);      // hoje ainda dá tempo
+assert.equal(situacaoDoDia('2026-12-12', '2026-12-10', 1, 0, '2026-12-01'), null);      // futuro
+assert.equal(situacaoDoDia('2026-12-07', '2026-12-10', null, 0, '2026-12-01'), null);   // dia livre
+console.log('situacaoDoDia OK');

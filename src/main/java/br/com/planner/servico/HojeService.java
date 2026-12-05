@@ -5,6 +5,7 @@ import br.com.planner.dominio.Meta;
 import br.com.planner.dominio.RitmoCalculator;
 import br.com.planner.repositorio.CursoRepository;
 import br.com.planner.repositorio.MetaRepository;
+import br.com.planner.repositorio.RegistroRepository;
 import br.com.planner.repositorio.RodizioRepository;
 import org.springframework.stereotype.Service;
 
@@ -20,12 +21,15 @@ public class HojeService {
     private final RodizioRepository rodizio;
     private final CursoRepository cursos;
     private final MetaRepository metas;
+    private final RegistroRepository registros;
 
     // O Spring entrega os repositórios prontos pelo construtor.
-    public HojeService(RodizioRepository rodizio, CursoRepository cursos, MetaRepository metas) {
+    public HojeService(RodizioRepository rodizio, CursoRepository cursos, MetaRepository metas,
+                       RegistroRepository registros) {
         this.rodizio = rodizio;
         this.cursos = cursos;
         this.metas = metas;
+        this.registros = registros;
     }
 
     public HojeDto hoje(LocalDate data) {
@@ -46,8 +50,10 @@ public class HojeService {
 
         // abertasDoCurso já vem ordenada por prazo: a primeira é a mais próxima.
         Meta meta = abertas.get(0);
+        // O ritmo é o do começo do dia: o que já foi estudado nele não diminui a conta do próprio dia.
+        int feitoAntes = curso.getProgresso() - registros.doDia(curso.getId(), data);
         int ritmo = RitmoCalculator.ritmoPorSessao(
-                curso.getProgresso(), meta.getValorAlvo(), dia, data, meta.getDataLimite());
+                feitoAntes, meta.getValorAlvo(), dia, data, meta.getDataLimite());
         return new HojeDto(false, curso, meta, ritmo);
     }
 }

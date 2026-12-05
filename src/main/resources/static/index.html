@@ -11,7 +11,14 @@
 <main>
     <header class="topo">
         <div>
-            <h1>Minha semana</h1>
+            <div class="titulo-linha">
+                <h1>Minha semana</h1>
+                <nav class="navegacao" aria-label="Trocar de semana">
+                    <button id="semana-anterior" class="icone" aria-label="Semana anterior">‹</button>
+                    <button id="semana-atual" class="secundario pequeno">Hoje</button>
+                    <button id="semana-seguinte" class="icone" aria-label="Próxima semana">›</button>
+                </nav>
+            </div>
             <p id="titulo-semana" class="suave"></p>
         </div>
         <button id="abrir-cadastro" class="primario">+ Cadastrar</button>
@@ -19,7 +26,7 @@
 
     <p id="mensagem" class="erro" role="alert" hidden></p>
 
-    <section id="avisos" aria-label="Prazos próximos" hidden></section>
+    <section id="avisos" aria-label="Avisos" hidden></section>
 
     <ol id="semana" aria-label="Dias da semana"></ol>
 

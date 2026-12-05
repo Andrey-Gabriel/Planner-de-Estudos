@@ -4,6 +4,7 @@ import br.com.planner.dominio.Curso;
 import br.com.planner.dominio.Meta;
 import br.com.planner.repositorio.CursoRepository;
 import br.com.planner.repositorio.MetaRepository;
+import br.com.planner.repositorio.RegistroRepository;
 import br.com.planner.repositorio.RodizioRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -29,6 +30,7 @@ class HojeServiceTest {
     @Autowired CursoRepository cursos;
     @Autowired RodizioRepository rodizio;
     @Autowired MetaRepository metas;
+    @Autowired RegistroRepository registros;
     @Autowired HojeService hoje;
 
     long java;
@@ -71,5 +73,15 @@ class HojeServiceTest {
         assertEquals("perto", dto.meta().getDescricao());
         // Mesmo caso do RitmoCalculatorTest: progresso 0, alvo 10, duas terças até 19/12 → 5.
         assertEquals(5, dto.ritmoPorSessao());
+    }
+
+    @Test
+    void ritmoDoDiaNaoContaOQueFoiFeitoNele() {
+        metas.salvar(new Meta(null, java, "perto", 10, LocalDate.of(2026, 12, 19), false));
+        // Na terça estudou 4: progresso 0 → 4. O ritmo da terça continua sendo o do começo do dia (5).
+        cursos.atualizarProgresso(java, 4);
+        registros.somar(java, TERCA, 4);
+
+        assertEquals(5, hoje.hoje(TERCA).ritmoPorSessao());
     }
 }

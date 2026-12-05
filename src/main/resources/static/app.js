@@ -10,6 +10,7 @@ const formCurso = document.getElementById('form-curso');
 const formMeta = document.getElementById('form-meta');
 
 let selecionado = null; // data "AAAA-MM-DD" do dia aberto
+let deslocamento = 0; // semanas a partir da atual: -1 = semana passada, 1 = próxima
 let estado = { cursos: [], rodizio: {}, dias: [], hojeIso: '' }; // última leitura da API
 
 // ---------- Utilitários ----------
@@ -70,17 +71,37 @@ const cursoPorId = id => estado.cursos.find(c => c.id === id);
 
 // ---------- Avisos de prazo ----------
 
-// Faixa com as metas que vencem nos próximos dias; as vencidas em vermelho. Some se não houver nenhuma.
+// Faixa de avisos: dias perdidos desta semana e metas que vencem nos próximos dias (vencidas em vermelho).
+// Some se não houver nenhum.
 function desenharAvisos(avisos) {
     const area = document.getElementById('avisos');
-    area.hidden = avisos.length === 0;
-    const lista = el('ul');
-    lista.append(...avisos.map(m => {
-        const dias = diasAte(m.dataLimite, estado.hojeIso);
-        return el('li', `${m.descricao || 'Meta sem descrição'} (${cursoPorId(m.cursoId)?.nome ?? ''}): ${textoPrazo(dias)}`,
-            dias < 0 ? 'vencida' : undefined);
-    }));
-    area.replaceChildren(el('strong', '⚠ Prazos próximos'), lista);
+    area.replaceChildren();
+
+    const perdidos = deslocamento === 0 ? estado.dias.filter(d => d.situacao === 'perdido') : [];
+    if (perdidos.length) {
+        const lista = el('ul');
+        lista.append(...perdidos.map(({ data, hoje }) => {
+            const curso = hoje.curso;
+            const nomeDia = DIAS[estado.dias.findIndex(d => d.data === data)].toLowerCase();
+            // O ritmo novo é o do próximo dia deste curso na semana (a API já recalcula com o que faltou).
+            const proximo = estado.dias.find(d => d.data >= estado.hojeIso && d.hoje.curso?.id === curso.id
+                && d.hoje.ritmoPorSessao > 0);
+            const ritmo = proximo ? ` O ritmo foi recalculado: ~${proximo.hoje.ritmoPorSessao} ${curso.unidade || 'itens'} por sessão.` : '';
+            return el('li', `Você perdeu ${nomeDia} (${curso.nome}).${ritmo}`, 'vencida');
+        }));
+        area.append(el('strong', '✗ Dias perdidos'), lista);
+    }
+
+    if (avisos.length) {
+        const lista = el('ul');
+        lista.append(...avisos.map(m => {
+            const dias = diasAte(m.dataLimite, estado.hojeIso);
+            return el('li', `${m.descricao || 'Meta sem descrição'} (${cursoPorId(m.cursoId)?.nome ?? ''}): ${textoPrazo(dias)}`,
+                dias < 0 ? 'vencida' : undefined);
+        }));
+        area.append(el('strong', '⚠ Prazos próximos'), lista);
+    }
+    area.hidden = !area.hasChildNodes();
 }
 
 // ---------- Semana ----------
@@ -93,7 +114,7 @@ function desenharSemana() {
     const grade = document.getElementById('semana');
     grade.style.gridTemplateColumns = dias.map(d => d.data === selecionado ? '2.3fr' : '1fr').join(' ');
 
-    grade.replaceChildren(...dias.map(({ data, hoje }, i) => {
+    grade.replaceChildren(...dias.map(({ data, hoje, feito, situacao }, i) => {
         const ehHoje = data === hojeIso;
         const passado = data < hojeIso; // "AAAA-MM-DD" compara certo como texto
         const aberto = data === selecionado;
@@ -114,6 +135,12 @@ function desenharSemana() {
             const unidade = hoje.curso.unidade || 'itens';
             b.append(el('span', hoje.curso.nome, 'curso-dia'));
             const mostraRitmo = !passado && hoje.meta;
+            if (situacao === 'feito') {
+                const meta = ehHoje && hoje.ritmoPorSessao > 0 ? ` de ~${hoje.ritmoPorSessao}` : '';
+                b.append(el('span', ehHoje ? `✓ feito: ${feito}${meta} ${unidade}` : `✓ +${feito} ${unidade}`, 'feito'));
+            } else if (situacao === 'perdido') {
+                b.append(el('span', '✗ perdido', 'perdido'));
+            }
             if (aberto && mostraRitmo) {
                 b.append(el('span', hoje.ritmoPorSessao > 0 ? `~${hoje.ritmoPorSessao}` : '✓', 'numero'),
                     el('span', hoje.ritmoPorSessao > 0 ? `${unidade} ${ehHoje ? 'hoje' : 'neste dia'}` : 'meta alcançada'),
@@ -179,7 +206,7 @@ async function desenharDetalhe() {
         Object.assign(campo, { type: 'number', min: 0, max: curso.total, value: curso.progresso });
         rotulo.append(campo);
         linha.append(rotulo, botao('Salvar', 'primario',
-            () => acao(() => api('PUT', `/api/cursos/${curso.id}/progresso`, { progresso: Number(campo.value) }))));
+            () => acao(() => api('PUT', `/api/cursos/${curso.id}/progresso`, { progresso: Number(campo.value), data: estado.hojeIso }))));
         area.append(linha);
     }
 }
@@ -386,15 +413,26 @@ function novaMeta(cursoId) {
 // ---------- Fluxo ----------
 
 async function recarregar() {
-    const hojeIso = paraIso(new Date());
-    const datas = diasDaSemana(inicioDaSemana(new Date()));
-    if (!datas.includes(selecionado)) selecionado = hojeIso;
+    const agora = new Date();
+    const hojeIso = paraIso(agora);
+    const atual = inicioDaSemana(agora);
+    const datas = diasDaSemana(new Date(atual.getFullYear(), atual.getMonth(), atual.getDate() + 7 * deslocamento));
+    if (!datas.includes(selecionado)) selecionado = datas.includes(hojeIso) ? hojeIso : datas[0];
 
-    const [cursos, rodizio, avisos, ...respostas] = await Promise.all([
+    const [cursos, rodizio, avisos, { registros, inicio }, ...respostas] = await Promise.all([
         api('GET', '/api/cursos'), api('GET', '/api/rodizio'), api('GET', `/api/avisos?data=${hojeIso}`),
+        api('GET', `/api/registros?de=${datas[0]}&ate=${datas[6]}`),
         ...datas.map(d => api('GET', `/api/hoje?data=${d}`)),
     ]);
-    estado = { cursos, rodizio, hojeIso, dias: datas.map((data, i) => ({ data, hoje: respostas[i] })) };
+    estado = {
+        cursos, rodizio, hojeIso, dias: datas.map((data, i) => {
+            const hoje = respostas[i];
+            const cursoId = hoje.curso?.id ?? null;
+            const feito = registros.find(r => r.cursoId === cursoId && r.data === data)?.quantidade ?? 0;
+            return { data, hoje, feito, situacao: situacaoDoDia(data, hojeIso, cursoId, feito, inicio[cursoId]) };
+        }),
+    };
+    document.getElementById('semana-atual').disabled = deslocamento === 0;
 
     desenharAvisos(avisos);
     desenharSemana();
@@ -415,6 +453,14 @@ async function acao(fn) {
     await recarregar().catch(mostrarErro);
     return ok;
 }
+
+function irParaSemana(n) {
+    deslocamento = n;
+    recarregar().catch(mostrarErro);
+}
+document.getElementById('semana-anterior').onclick = () => irParaSemana(deslocamento - 1);
+document.getElementById('semana-seguinte').onclick = () => irParaSemana(deslocamento + 1);
+document.getElementById('semana-atual').onclick = () => irParaSemana(0);
 
 document.getElementById('abrir-cadastro').onclick = abrirAssistente;
 document.getElementById('fechar-cadastro').onclick = () => cadastro.close();

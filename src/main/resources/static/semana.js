@@ -40,6 +40,15 @@ function corDoCurso(id) {
     return PALETA[id % PALETA.length];
 }
 
+// O que aconteceu num dia: 'feito' (estudou), 'perdido' (dia passado do curso sem estudo) ou null.
+// Só conta como perdido a partir do primeiro registro do curso: antes disso não há histórico.
+function situacaoDoDia(dataIso, hojeIso, cursoId, quantidade, inicioIso) {
+    if (cursoId == null) return null;
+    if (quantidade > 0) return 'feito';
+    if (dataIso < hojeIso && inicioIso && dataIso >= inicioIso) return 'perdido';
+    return null;
+}
+
 if (typeof module !== 'undefined') {
-    module.exports = { paraIso, inicioDaSemana, diasDaSemana, percentualMeta, diasAte, corDoCurso };
+    module.exports = { paraIso, inicioDaSemana, diasDaSemana, percentualMeta, diasAte, corDoCurso, situacaoDoDia };
 }
