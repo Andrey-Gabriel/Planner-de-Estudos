@@ -26,6 +26,7 @@ class ApiTest {
     @BeforeEach
     void limpaTabelas() {
         jdbc.update("DELETE FROM rodizio");
+        jdbc.update("DELETE FROM registro");
         jdbc.update("DELETE FROM meta");
         jdbc.update("DELETE FROM curso");
     }
@@ -232,5 +233,42 @@ class ApiTest {
         mvc.perform(get("/api/metas").param("cursoId", String.valueOf(id)))
                 .andExpect(jsonPath("$.length()").value(0));
         mvc.perform(delete("/api/metas/" + meta)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void progressoGravaRegistroDoDia() throws Exception {
+        long id = criaCurso();
+        mvc.perform(put("/api/cursos/" + id + "/progresso").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"progresso\": 12, \"data\": \"2026-12-08\"}"))
+                .andExpect(status().isNoContent());
+        mvc.perform(put("/api/cursos/" + id + "/progresso").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"progresso\": 10, \"data\": \"2026-12-08\"}"))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/registros?de=2026-12-07&ate=2026-12-13"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.registros.length()").value(1))
+                .andExpect(jsonPath("$.registros[0].cursoId").value(id))
+                .andExpect(jsonPath("$.registros[0].data").value("2026-12-08"))
+                .andExpect(jsonPath("$.registros[0].quantidade").value(10))
+                .andExpect(jsonPath("$.inicio." + id).value("2026-12-08"));
+    }
+
+    @Test
+    void progressoInvalidoNaoGravaRegistro() throws Exception {
+        long id = criaCurso();
+        mvc.perform(put("/api/cursos/" + id + "/progresso").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"progresso\": 401, \"data\": \"2026-12-08\"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/registros?de=2026-12-07&ate=2026-12-13"))
+                .andExpect(jsonPath("$.registros.length()").value(0));
+    }
+
+    @Test
+    void excluirCursoComRegistro() throws Exception {
+        long id = criaCurso();
+        mvc.perform(put("/api/cursos/" + id + "/progresso").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"progresso\": 5}"))
+                .andExpect(status().isNoContent());
+        mvc.perform(delete("/api/cursos/" + id)).andExpect(status().isNoContent());
     }
 }

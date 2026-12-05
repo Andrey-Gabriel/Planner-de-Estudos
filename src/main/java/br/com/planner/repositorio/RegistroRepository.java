@@ -1,0 +1,50 @@
+package br.com.planner.repositorio;
+
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Repository;
+
+import java.sql.Date;
+import java.time.LocalDate;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+@Repository
+public class RegistroRepository {
+
+    // Soma no registro do dia; se ainda não existe linha para (curso, data), cria com a quantidade.
+    // Os "?" nesta ordem: curso_id, data, quantidade. VALUES(quantidade) é o valor que tentamos inserir.
+    private static final String SOMAR = "INSERT INTO registro (curso_id, data, quantidade) VALUES (?, ?, ?) "
+            + "ON DUPLICATE KEY UPDATE quantidade = quantidade + VALUES(quantidade)";
+
+    // Registros entre duas datas (incluídas). Os "?": de, ate.
+    private static final String DO_PERIODO = "SELECT curso_id, data, quantidade FROM registro "
+            + "WHERE data BETWEEN ? AND ? ORDER BY data, curso_id";
+
+    // O primeiro dia com registro de cada curso.
+    private static final String INICIO_POR_CURSO = "SELECT curso_id, MIN(data) AS inicio FROM registro GROUP BY curso_id";
+
+    private final JdbcTemplate jdbc;
+
+    public RegistroRepository(JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    public void somar(long cursoId, LocalDate data, int delta) {
+        jdbc.update(SOMAR, cursoId, Date.valueOf(data), delta);
+    }
+
+    public List<Registro> doPeriodo(LocalDate de, LocalDate ate) {
+        return jdbc.query(DO_PERIODO, (rs, n) -> new Registro(
+                rs.getLong("curso_id"), rs.getDate("data").toLocalDate(), rs.getInt("quantidade")),
+                Date.valueOf(de), Date.valueOf(ate));
+    }
+
+    public Map<Long, LocalDate> inicioPorCurso() {
+        Map<Long, LocalDate> inicio = new HashMap<>();
+        jdbc.query(INICIO_POR_CURSO, rs -> {
+            inicio.put(rs.getLong("curso_id"), rs.getDate("inicio").toLocalDate());
+        });
+        return inicio;
+    }
+}

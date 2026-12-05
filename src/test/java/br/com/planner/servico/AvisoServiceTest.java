@@ -32,6 +32,7 @@ class AvisoServiceTest {
     @BeforeEach
     void preparaCurso() {
         jdbc.update("DELETE FROM rodizio");
+        jdbc.update("DELETE FROM registro");
         jdbc.update("DELETE FROM meta");
         jdbc.update("DELETE FROM curso");
         java = cursos.salvar(new Curso(null, "Java COMPLETO", "Udemy", "aulas", 400, 0, true)).getId();

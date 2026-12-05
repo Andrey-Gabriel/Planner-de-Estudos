@@ -33,6 +33,7 @@ public class CursoRepository {
 
     // Excluir um curso: primeiro quem aponta para ele (rodízio e metas), depois o próprio curso. Um "?": o id.
     private static final String EXCLUIR_DO_RODIZIO = "DELETE FROM rodizio WHERE curso_id = ?";
+    private static final String EXCLUIR_REGISTROS = "DELETE FROM registro WHERE curso_id = ?";
     private static final String EXCLUIR_METAS = "DELETE FROM meta WHERE curso_id = ?";
     private static final String EXCLUIR = "DELETE FROM curso WHERE id_curso = ?";
 
@@ -87,11 +88,12 @@ public class CursoRepository {
                 c.getTotal(), c.getProgresso(), c.isAtivo(), c.getId());
     }
 
-    // @Transactional: os três DELETEs valem juntos; se um falhar, nenhum é aplicado.
+    // @Transactional: os DELETEs valem juntos; se um falhar, nenhum é aplicado.
     @Transactional
     public boolean excluir(long id) {
         jdbc.update(EXCLUIR_DO_RODIZIO, id);
         jdbc.update(EXCLUIR_METAS, id);
+        jdbc.update(EXCLUIR_REGISTROS, id);
         return jdbc.update(EXCLUIR, id) > 0;
     }
 }

@@ -27,3 +27,13 @@ concluida	BOOL NOT NULL DEFAULT(FALSE),
 
 CONSTRAINT fk_meta_curso FOREIGN KEY (curso_id) REFERENCES curso (id_curso)
 );
+
+-- Quanto foi estudado de cada curso em cada dia (a soma dos avanços salvos naquele dia).
+CREATE TABLE IF NOT EXISTS registro (
+curso_id	INT NOT NULL,
+data		DATE NOT NULL,
+quantidade	INT NOT NULL,
+
+PRIMARY KEY (curso_id, data),
+CONSTRAINT fk_registro_curso FOREIGN KEY (curso_id) REFERENCES curso (id_curso)
+);

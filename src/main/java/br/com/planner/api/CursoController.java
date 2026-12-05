@@ -2,9 +2,12 @@ package br.com.planner.api;
 
 import br.com.planner.dominio.Curso;
 import br.com.planner.repositorio.CursoRepository;
+import br.com.planner.repositorio.RegistroRepository;
 import org.springframework.http.HttpStatus;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.NoSuchElementException;
 
@@ -12,13 +15,15 @@ import java.util.NoSuchElementException;
 @RequestMapping("/api/cursos")
 public class CursoController {
 
-    // Corpo do PUT de progresso: {"progresso": 120}
-    record ProgressoRequest(int progresso) {}
+    // Corpo do PUT de progresso: {"progresso": 120, "data": "2026-12-08"}. Sem data, vale hoje.
+    record ProgressoRequest(int progresso, LocalDate data) {}
 
     private final CursoRepository cursos;
+    private final RegistroRepository registros;
 
-    public CursoController(CursoRepository cursos) {
+    public CursoController(CursoRepository cursos, RegistroRepository registros) {
         this.cursos = cursos;
+        this.registros = registros;
     }
 
     @GetMapping
@@ -33,13 +38,21 @@ public class CursoController {
         return cursos.salvar(curso);
     }
 
+    // Salva o progresso e soma a diferença no registro do dia (corrigir para menos subtrai).
+    // @Transactional: o curso e o registro mudam juntos, ou nenhum dos dois.
     @PutMapping("/{id}/progresso")
     @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Transactional
     public void atualizarProgresso(@PathVariable long id, @RequestBody ProgressoRequest req) {
         // orElseThrow sem argumento lança NoSuchElementException → 404 no TratadorDeErros.
         Curso curso = cursos.buscarPorId(id).orElseThrow();
+        int antes = curso.getProgresso();
         curso.atualizarProgresso(req.progresso()); // a regra do domínio valida (0 a total)
         cursos.atualizarProgresso(id, req.progresso());
+        int diferenca = req.progresso() - antes;
+        if (diferenca != 0) {
+            registros.somar(id, req.data() != null ? req.data() : LocalDate.now(), diferenca);
+        }
     }
 
     // Corrige um curso. O corpo é igual ao do POST; o id vem do endereço.
