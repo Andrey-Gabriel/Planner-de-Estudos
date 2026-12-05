@@ -1,7 +1,11 @@
-// Tela do planner: só fetch e DOM, sem framework.
+// Tela do planner: semana, detalhe do dia e janela de cadastro. Só fetch e DOM, sem framework.
 // Texto vindo do banco entra sempre por textContent (nunca innerHTML) para não virar HTML.
+// As contas de data e porcentagem estão em semana.js.
 
 const DIAS = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo']; // índice + 1 = número da API
+
+const cadastro = document.getElementById('cadastro');
+let selecionado = null; // data "AAAA-MM-DD" do dia aberto no detalhe
 
 // Chama a API; se a resposta for erro, lança Error com a mensagem {"erro": "..."} do servidor.
 async function api(metodo, url, corpo) {
@@ -17,10 +21,14 @@ async function api(metodo, url, corpo) {
     return resposta.status === 204 ? null : resposta.json();
 }
 
+// Com a janela aberta, o erro aparece dentro dela; senão, no topo da página.
 function mostrarErro(erro) {
-    const caixa = document.getElementById('mensagem');
-    caixa.textContent = erro ? erro.message : '';
-    caixa.hidden = !erro;
+    for (const id of ['mensagem', 'mensagem-cadastro']) {
+        const caixa = document.getElementById(id);
+        const aqui = erro && (id === 'mensagem-cadastro') === cadastro.open;
+        caixa.textContent = aqui ? erro.message : '';
+        caixa.hidden = !aqui;
+    }
 }
 
 // Cria um elemento com texto e classe, para montar a tela sem innerHTML.
@@ -31,12 +39,9 @@ function el(tag, texto, classe) {
     return e;
 }
 
-// Dias entre hoje e uma data "AAAA-MM-DD". Usa UTC dos dois lados para o fuso não atrapalhar.
-function diasAte(dataIso) {
-    const [a, m, d] = dataIso.split('-').map(Number);
-    const agora = new Date();
-    const hoje = Date.UTC(agora.getFullYear(), agora.getMonth(), agora.getDate());
-    return Math.round((Date.UTC(a, m - 1, d) - hoje) / 86_400_000);
+function formatarData(iso, comAno = true) {
+    const [a, m, d] = iso.split('-');
+    return comAno ? `${d}/${m}/${a}` : `${d}/${m}`;
 }
 
 function textoPrazo(dias) {
@@ -45,63 +50,104 @@ function textoPrazo(dias) {
     return `faltam ${dias} dia(s)`;
 }
 
-function formatarData(dataIso) {
-    const [a, m, d] = dataIso.split('-');
-    return `${d}/${m}/${a}`;
+// ---------- Semana ----------
+
+function desenharSemana(dias, hojeIso) {
+    document.getElementById('titulo-semana').textContent =
+        `Semana de ${formatarData(dias[0].data, false)} a ${formatarData(dias[6].data, false)}`;
+
+    document.getElementById('semana').replaceChildren(...dias.map(({ data, hoje }, i) => {
+        const passado = data < hojeIso; // "AAAA-MM-DD" compara certo como texto
+        const botao = el('button', undefined, 'dia');
+        botao.classList.toggle('hoje', data === hojeIso);
+        botao.classList.toggle('passado', passado);
+        botao.classList.toggle('selecionado', data === selecionado);
+        botao.setAttribute('aria-pressed', data === selecionado);
+        botao.append(el('span', `${DIAS[i]}${data === hojeIso ? ' · hoje' : ''}`, 'nome-dia'),
+            el('span', formatarData(data, false), 'data-dia'));
+
+        if (hoje.diaLivre) {
+            botao.append(el('span', 'livre', 'livre'));
+        } else {
+            botao.append(el('span', hoje.curso.nome, 'curso-dia'));
+            if (!passado && hoje.meta) {
+                botao.append(el('span', hoje.ritmoPorSessao > 0
+                    ? `~${hoje.ritmoPorSessao} ${hoje.curso.unidade || ''}` : 'meta ok', 'ritmo-dia'));
+            }
+        }
+        botao.onclick = () => {
+            selecionado = data;
+            desenharSemana(dias, hojeIso);
+            desenharDetalhe(dias[i], i, hojeIso);
+        };
+        const item = el('li');
+        item.append(botao);
+        return item;
+    }));
 }
 
-// ---------- Hoje ----------
+// ---------- Detalhe do dia ----------
 
-function desenharHoje(hoje) {
-    const area = document.getElementById('conteudo-hoje');
-    area.replaceChildren();
+function desenharDetalhe({ data, hoje }, i, hojeIso) {
+    const area = document.getElementById('detalhe');
+    const ehHoje = data === hojeIso;
+    area.replaceChildren(el('h2', `${DIAS[i]}, ${formatarData(data)}${ehHoje ? ' (hoje)' : ''}`));
 
     if (hoje.diaLivre) {
-        area.append(el('p', 'Dia livre: nenhum curso no rodízio hoje.', 'curso'));
+        area.append(el('p', 'Dia livre: nenhum curso no rodízio.', 'suave'));
         return;
     }
 
     const { curso, meta } = hoje;
     const unidade = curso.unidade || 'itens';
-    area.append(
-        el('p', curso.nome, 'curso'),
-        el('p', `${curso.progresso} de ${curso.total} ${unidade}`, 'suave'),
-    );
+    area.append(el('p', curso.nome, 'curso'),
+        el('p', `${curso.progresso} de ${curso.total} ${unidade} no curso`, 'suave'));
 
     if (meta) {
-        const dias = diasAte(meta.dataLimite);
+        const dias = diasAte(meta.dataLimite, hojeIso);
+        const pct = percentualMeta(curso.progresso, meta.valorAlvo);
+        const barra = el('progress');
+        Object.assign(barra, { max: 100, value: pct, id: 'barra-meta' });
+        const rotulo = el('label', `${Math.min(curso.progresso, meta.valorAlvo)} de ${meta.valorAlvo} ${unidade} (${pct}%)`);
+        rotulo.htmlFor = 'barra-meta';
+
         area.append(
             el('p', `Meta: ${meta.descricao || 'sem descrição'}. Chegar a ${meta.valorAlvo} ${unidade} até ${formatarData(meta.dataLimite)}.`),
             el('p', textoPrazo(dias), dias < 0 ? 'vencida' : 'suave'),
-            el('p', hoje.ritmoPorSessao > 0 ? `Hoje: ~${hoje.ritmoPorSessao} ${unidade}` : 'Meta já alcançada!', 'ritmo'),
+            barra, rotulo,
         );
+        if (data >= hojeIso) {
+            area.append(el('p', hoje.ritmoPorSessao > 0
+                ? `${ehHoje ? 'Hoje' : 'Neste dia'}: ~${hoje.ritmoPorSessao} ${unidade}`
+                : 'Meta já alcançada!', 'ritmo'));
+        }
     } else {
         area.append(el('p', 'Nenhuma meta aberta para este curso.', 'suave'));
     }
 
-    // Atualizar progresso
+    if (!ehHoje) return;
+
+    // Só hoje dá para registrar progresso e concluir a meta.
     const acoes = el('div', undefined, 'acoes');
-    const rotulo = el('label', 'Progresso');
+    const rotuloCampo = el('label', 'Progresso');
     const campo = el('input');
     Object.assign(campo, { type: 'number', min: 0, max: curso.total, value: curso.progresso });
-    rotulo.append(campo);
+    rotuloCampo.append(campo);
     const salvar = el('button', 'Salvar progresso');
     salvar.onclick = () => acao(() => api('PUT', `/api/cursos/${curso.id}/progresso`, { progresso: Number(campo.value) }));
-    acoes.append(rotulo, salvar);
-
+    acoes.append(rotuloCampo, salvar);
     if (meta) {
-        const concluir = el('button', 'Concluir meta');
+        const concluir = el('button', 'Concluir meta', 'secundario');
         concluir.onclick = () => acao(() => api('PUT', `/api/metas/${meta.id}/concluir`));
         acoes.append(concluir);
     }
     area.append(acoes);
 }
 
-// ---------- Planejar ----------
+// ---------- Janela de cadastro ----------
 
 function desenharCursos(cursos) {
-    const corpo = document.getElementById('lista-cursos');
-    corpo.replaceChildren(...cursos.map(c => {
+    document.getElementById('lista-cursos').replaceChildren(...cursos.map(c => {
         const linha = el('tr');
         linha.append(
             el('td', c.ativo ? c.nome : `${c.nome} (inativo)`),
@@ -111,9 +157,7 @@ function desenharCursos(cursos) {
         return linha;
     }));
 
-    // Opções de curso usadas no formulário de meta.
-    const select = document.querySelector('#form-meta select[name=cursoId]');
-    select.replaceChildren(...cursos.map(c => {
+    document.querySelector('#form-meta select[name=cursoId]').replaceChildren(...cursos.map(c => {
         const opcao = el('option', c.nome);
         opcao.value = c.id;
         return opcao;
@@ -127,8 +171,9 @@ function desenharRodizio(rodizio, cursos) {
         const dia = i + 1;
         const select = el('select');
         select.id = `dia-${dia}`;
-        select.append(el('option', '— nenhum —'));
-        select.firstChild.value = '';
+        const nenhum = el('option', '— nenhum —');
+        nenhum.value = '';
+        select.append(nenhum);
         cursos.forEach(c => {
             const opcao = el('option', c.nome);
             opcao.value = c.id;
@@ -148,10 +193,19 @@ function desenharRodizio(rodizio, cursos) {
 // ---------- Fluxo ----------
 
 async function recarregar() {
-    const [hoje, cursos, rodizio] = await Promise.all([
-        api('GET', '/api/hoje'), api('GET', '/api/cursos'), api('GET', '/api/rodizio'),
+    const hojeIso = paraIso(new Date());
+    const datas = diasDaSemana(inicioDaSemana(new Date()));
+    if (!datas.includes(selecionado)) selecionado = hojeIso;
+
+    const [cursos, rodizio, ...respostas] = await Promise.all([
+        api('GET', '/api/cursos'), api('GET', '/api/rodizio'),
+        ...datas.map(d => api('GET', `/api/hoje?data=${d}`)),
     ]);
-    desenharHoje(hoje);
+    const dias = datas.map((data, i) => ({ data, hoje: respostas[i] }));
+
+    desenharSemana(dias, hojeIso);
+    const i = datas.indexOf(selecionado);
+    desenharDetalhe(dias[i], i, hojeIso);
     desenharCursos(cursos);
     desenharRodizio(rodizio, cursos);
 }
@@ -166,6 +220,13 @@ async function acao(fn) {
     }
     await recarregar().catch(mostrarErro);
 }
+
+document.getElementById('abrir-cadastro').onclick = () => {
+    mostrarErro(null);
+    cadastro.showModal();
+};
+document.getElementById('fechar-cadastro').onclick = () => cadastro.close();
+cadastro.addEventListener('close', () => mostrarErro(null));
 
 document.getElementById('form-curso').onsubmit = evento => {
     evento.preventDefault();
