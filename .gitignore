@@ -39,3 +39,6 @@ build/
 
 ### Planos e especificações gerados pelo assistente (ficam só na máquina) ###
 docs/
+
+### Testes (ficam só na máquina) ###
+src/test/
