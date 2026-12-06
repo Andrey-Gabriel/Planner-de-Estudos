@@ -9,5 +9,6 @@ import java.util.Map;
 public record CalendarioDto(List<Dia> dias, Map<Long, LocalDate> inicio) {
 
     // feito: quanto foi estudado do curso do dia, nesse dia (0 se nada ou se é dia livre).
-    public record Dia(LocalDate data, HojeDto hoje, int feito) {}
+    // folga: dia marcado como folga planejada. anotacao: a nota da sessão do curso do dia (null se não há).
+    public record Dia(LocalDate data, HojeDto hoje, int feito, boolean folga, String anotacao) {}
 }

@@ -29,7 +29,7 @@ assert.equal(diasAte('2026-12-07', '2026-12-08'), -1);
 assert.equal(diasAte('2027-01-01', '2026-12-31'), 1);
 
 // Cor do curso: paleta fixa de 6 cores, escolhida pelo id.
-assert.equal(corDoCurso(1), '#c99a12');
+assert.equal(corDoCurso(1), 'var(--curso-1)');
 assert.equal(corDoCurso(6), corDoCurso(0));
 assert.equal(new Set([0, 1, 2, 3, 4, 5].map(corDoCurso)).size, 6);
 
@@ -73,3 +73,45 @@ assert.equal(sequencia(['feito', 'perdido', 'feito', null]), 1);         // hoje
 assert.equal(sequencia(['perdido']), 0);
 assert.equal(sequencia([]), 0);
 console.log('sequencia OK');
+
+// Folga: sem estudo vira 'folga' (nunca 'perdido'); com estudo continua 'feito'.
+assert.equal(situacaoDoDia('2026-12-07', '2026-12-10', 1, 0, '2026-12-01', true), 'folga');
+assert.equal(situacaoDoDia('2026-12-07', '2026-12-10', 1, 3, '2026-12-01', true), 'feito');
+assert.equal(sequencia(['feito', 'folga', 'feito']), 2); // folga não quebra
+
+// previsaoTermino(restante, feito no período, dias do período, hoje)
+const { previsaoTermino, nivelDoDia } = require('../../main/resources/static/semana.js');
+assert.equal(previsaoTermino(28, 28, 28, '2026-12-06'), '2027-01-03');  // 1 por dia, 28 dias, vira o ano
+assert.equal(previsaoTermino(10, 0, 28, '2026-12-06'), null);           // sem estudo, sem previsão
+assert.equal(previsaoTermino(0, 5, 28, '2026-12-06'), '2026-12-06');    // já terminou
+assert.equal(previsaoTermino(5, 14, 28, '2026-12-06'), '2026-12-16');   // meio por dia: 10 dias
+
+assert.equal(nivelDoDia(0, 10), 0);
+assert.equal(nivelDoDia(1, 10), 1);
+assert.equal(nivelDoDia(10, 10), 4);
+assert.equal(nivelDoDia(6, 10), 3);
+console.log('previsao e mapa OK');
+
+const { maiorSequencia, somaPorSemana, estatisticas } = require('../../main/resources/static/semana.js');
+assert.equal(maiorSequencia(['feito', 'feito', 'perdido', 'feito', null, 'folga', 'feito', 'feito']), 3);
+assert.equal(maiorSequencia([]), 0);
+
+// 3 semanas terminando na de 07/12/2026; o registro de 01/12 cai na semana de 30/11.
+assert.deepEqual(somaPorSemana([
+    { data: '2026-12-01', quantidade: 5 }, { data: '2026-12-06', quantidade: 2 },
+    { data: '2026-12-08', quantidade: 3 }, { data: '2026-10-01', quantidade: 99 }, // fora do período
+], '2026-12-07', 3), [
+    { segunda: '2026-11-23', total: 0 }, { segunda: '2026-11-30', total: 7 }, { segunda: '2026-12-07', total: 3 },
+]);
+
+const est = estatisticas([
+    { data: '2026-11-30', situacao: 'feito' },   // segunda
+    { data: '2026-12-01', situacao: 'perdido' }, // terça
+    { data: '2026-12-07', situacao: 'feito' },   // segunda
+    { data: '2026-12-08', situacao: null },
+]);
+assert.deepEqual(est.porDiaDaSemana[0], { feitos: 2, perdidos: 0 });
+assert.deepEqual(est.porDiaDaSemana[1], { feitos: 0, perdidos: 1 });
+assert.deepEqual(est.porMes, [{ mes: '2026-11', diasEstudados: 1 }, { mes: '2026-12', diasEstudados: 1 }]);
+assert.equal(est.maiorSequencia, 1);
+console.log('estatisticas OK');

@@ -12,7 +12,7 @@ const formMeta = document.getElementById('form-meta');
 let selecionado = null; // data "AAAA-MM-DD" do dia aberto
 let deslocamento = 0; // semanas a partir da atual: -1 = semana passada, 1 = próxima
 let visao = localStorage.getItem('visao') === 'mes' ? 'mes' : 'semana'; // 'mes' mostra o mês atual inteiro, sem setas
-let estado = { cursos: [], rodizio: {}, dias: [], hojeIso: '', sequencia: 0 }; // última leitura da API
+let estado = { cursos: [], rodizio: {}, dias: [], historico: [], inicio: {}, hojeIso: '', sequencia: 0 }; // última leitura da API
 
 // ---------- Utilitários ----------
 
@@ -43,9 +43,10 @@ function mostrarErro(erro) {
 
 // Pergunta antes de excluir, numa janela da própria tela (no lugar do confirm() do navegador).
 // Os botões ficam num <form method="dialog">: o clicado vira o returnValue; Esc devolve ''. Resolve true se confirmou.
-function confirmar(texto) {
+function confirmar(texto, acaoDoBotao = 'Excluir') {
     const janela = document.getElementById('confirmar');
     document.getElementById('texto-confirmar').textContent = texto;
+    document.getElementById('sim-confirmar').textContent = acaoDoBotao;
     janela.returnValue = '';
     janela.showModal();
     document.getElementById('nao-confirmar').focus(); // o padrão seguro: Enter cancela
@@ -68,6 +69,12 @@ function botao(texto, classe, aoClicar, rotulo) {
     return b;
 }
 
+// 0 = segunda ... 6 = domingo, a partir de "AAAA-MM-DD".
+function diaDaSemana(iso) {
+    const [a, m, d] = iso.split('-').map(Number);
+    return (new Date(a, m - 1, d).getDay() + 6) % 7;
+}
+
 function formatarData(iso, comAno = true) {
     const [a, m, d] = iso.split('-');
     return comAno ? `${d}/${m}/${a}` : `${d}/${m}`;
@@ -80,6 +87,22 @@ function textoPrazo(dias) {
 }
 
 const cursoPorId = id => estado.cursos.find(c => c.id === id);
+
+// Previsão de quando `restante` acaba, no ritmo do curso nas últimas 4 semanas (dias corridos).
+// Curso que começou há pouco usa só os dias desde o primeiro registro (mínimo de 7, para um dia bom não prometer demais).
+const JANELA_DO_RITMO = 28;
+function previsaoDoCurso(cursoId, restante) {
+    const inicio = estado.inicio[cursoId];
+    const desdeInicio = inicio ? 1 - diasAte(inicio, estado.hojeIso) : JANELA_DO_RITMO;
+    const janela = Math.max(7, Math.min(JANELA_DO_RITMO, desdeInicio));
+    const feito = estado.historico
+        .filter(d => d.hoje.curso?.id === cursoId && diasAte(d.data, estado.hojeIso) > -janela)
+        .reduce((soma, d) => soma + d.feito, 0);
+    return previsaoTermino(restante, feito, janela, estado.hojeIso);
+}
+
+// Data curta, com o ano só quando não é o ano de hoje.
+const dataCurta = iso => formatarData(iso, iso.slice(0, 4) !== estado.hojeIso.slice(0, 4));
 
 // ---------- Avisos de prazo ----------
 
@@ -159,12 +182,14 @@ function desenharSemana() {
         } else if (!mes) {
             const unidade = (hoje.curso.unidade || 'itens').toLowerCase();
             b.append(el('span', hoje.curso.nome, 'curso-dia'));
-            const mostraRitmo = !passado && hoje.meta;
+            const mostraRitmo = !passado && hoje.meta && situacao !== 'folga';
             if (situacao === 'feito') {
                 const meta = ehHoje && hoje.ritmoPorSessao > 0 ? ` de ${hoje.ritmoPorSessao}` : '';
                 b.append(el('span', ehHoje ? `✓ feito: ${feito}${meta} ${unidade}` : `✓ ${feito} ${unidade}`, 'feito'));
             } else if (situacao === 'perdido') {
                 b.append(el('span', '✗ perdido', 'perdido'));
+            } else if (situacao === 'folga') {
+                b.append(el('span', 'folga', 'folga-dia'));
             }
             if (!passado && !hoje.meta) {
                 b.append(el('span', 'sem meta', 'sem-meta'));
@@ -206,11 +231,12 @@ function desenharCelulaDoMes(b, data, i, hoje, feito, situacao, passado) {
     b.append(el('span', String(Number(data.slice(8))), 'num-dia'), el('span', curso, 'curso-dia'));
     if (situacao === 'feito') b.append(el('span', `✓ ${feito}`, 'feito'));
     if (situacao === 'perdido') b.append(el('span', '✗ perdido', 'perdido'));
+    if (situacao === 'folga') b.append(el('span', 'folga', 'folga-dia'));
     // Só nesta semana: mais adiante o ritmo é calculado como se nada fosse feito até lá e só cresce.
     const nestaSemana = diasAte(data, paraIso(inicioDaSemana(new Date()))) < 7;
     if (!passado && nestaSemana && !hoje.diaLivre && !hoje.meta) {
         b.append(el('span', 'sem meta', 'sem-meta'));
-    } else if (!passado && nestaSemana && situacao !== 'feito' && hoje.meta && hoje.ritmoPorSessao > 0) {
+    } else if (!passado && nestaSemana && !situacao && hoje.meta && hoje.ritmoPorSessao > 0) {
         b.append(el('span', `${hoje.ritmoPorSessao} ${(hoje.curso.unidade || 'itens').toLowerCase()}`, 'ritmo-dia'));
     }
 }
@@ -245,11 +271,17 @@ function desenharPlacar() {
         const b = bloco(String(c.feito), soFeito ? `${c.unidade} ${periodo}` : `de ${c.previsto} ${c.unidade} ${periodo}`, 'curso-placar');
         b.style.setProperty('--cor', corDoCurso(c.id));
         b.prepend(el('span', c.nome, 'nome-placar'));
+        const curso = cursoPorId(c.id);
+        const fim = curso && previsaoDoCurso(c.id, curso.total - curso.progresso);
         if (!soFeito && c.previsto > 0) {
             const barra = el('progress');
             Object.assign(barra, { max: c.previsto, value: Math.min(c.feito, c.previsto) });
             barra.setAttribute('aria-label', `${c.nome}: ${c.feito} de ${c.previsto} ${c.unidade}`);
             b.append(barra);
+        }
+        if (curso) {
+            b.append(el('span', curso.progresso >= curso.total ? 'curso concluído'
+                : fim ? `no seu ritmo, termina em ${dataCurta(fim)}` : 'sem estudo nas últimas 4 semanas', 'previsao'));
         }
         blocos.push(b);
     }
@@ -261,8 +293,7 @@ function desenharPlacar() {
 async function desenharDetalhe() {
     const area = document.getElementById('detalhe');
     const i = estado.dias.findIndex(d => d.data === selecionado);
-    const { hoje, feito } = estado.dias[i];
-    const ehHoje = selecionado === estado.hojeIso;
+    const { hoje, folga } = estado.dias[i];
 
     if (hoje.diaLivre) {
         area.replaceChildren(el('p', `Dia livre: nenhum curso no rodízio de ${DIAS[i % 7].toLowerCase()}.`, 'suave'));
@@ -275,13 +306,21 @@ async function desenharDetalhe() {
 
     const unidade = curso.unidade || 'itens';
     const cabecalho = el('div', undefined, 'cabecalho-metas');
-    cabecalho.append(el('h2', `Metas de ${curso.nome}`),
+    const acoes = el('span', undefined, 'botoes');
+    acoes.append(
+        botao(folga ? 'Desmarcar folga' : 'Marcar folga', 'secundario pequeno',
+            () => acao(() => api(folga ? 'DELETE' : 'PUT', `/api/folgas/${selecionado}`)),
+            `${folga ? 'Desmarcar' : 'Marcar'} ${formatarData(selecionado, false)} como folga`),
         botao('✎ editar curso', 'icone', () => editarCurso(curso), `Editar o curso ${curso.nome}`));
+    cabecalho.append(el('h2', `Metas de ${curso.nome}`), acoes);
 
     const cartoes = el('div', undefined, 'cartoes');
     cartoes.append(...metas.map(meta => cartaoDeMeta(meta, curso, unidade)));
 
     area.replaceChildren(cabecalho);
+    const nota = ultimaAnotacao(curso.id, selecionado);
+    if (nota) area.append(el('p', `Na sessão de ${formatarData(nota.data, false)}: ${nota.anotacao}`, 'onde-parou'));
+    if (metas.length > 1) area.append(linhaDoTempo(metas, curso));
     if (metas.length) {
         area.append(cartoes);
     } else {
@@ -291,21 +330,93 @@ async function desenharDetalhe() {
     }
 
     // Hoje ou dia passado: quanto foi estudado nesse dia. Dia futuro ainda não tem o que registrar.
-    if (selecionado <= estado.hojeIso) {
-        const linha = el('div', undefined, 'progresso-hoje');
-        const quando = ehHoje ? 'Hoje eu fiz' : `Em ${DIAS[i % 7].toLowerCase()}, ${formatarData(selecionado, false)}, eu fiz`;
-        const rotulo = el('label', quando);
-        rotulo.className = 'linha';
-        const campo = el('input');
-        Object.assign(campo, { type: 'number', min: 0, value: feito });
-        rotulo.append(campo, el('span', unidade.toLowerCase()));
+    if (selecionado <= estado.hojeIso) area.append(formularioDoDia(estado.dias[i], curso));
+}
+
+// "Hoje eu fiz [N] aulas · Anotação [...] · Salvar" de um dia (hoje ou passado). Usado na semana e na tela Hoje.
+function formularioDoDia({ data, feito, anotacao }, curso) {
+    const unidade = (curso.unidade || 'itens').toLowerCase();
+    const linha = el('div', undefined, 'progresso-hoje');
+    const quando = data === estado.hojeIso ? 'Hoje eu fiz'
+        : `Em ${DIAS[diaDaSemana(data)].toLowerCase()}, ${formatarData(data, false)}, eu fiz`;
+    const rotulo = el('label', quando);
+    rotulo.className = 'linha';
+    const campo = el('input');
+    Object.assign(campo, { type: 'number', min: 0, value: feito });
+    rotulo.append(campo, el('span', unidade));
+    const rotuloNota = el('label', 'Anotação');
+    rotuloNota.className = 'linha anotacao';
+    const nota = el('input');
+    Object.assign(nota, { type: 'text', maxLength: 255, value: anotacao ?? '', placeholder: 'onde parou, o que revisar…' });
+    rotuloNota.append(nota);
+    const salvar = () => acao(async () => {
         // A API guarda o progresso total do curso e soma a diferença no registro do dia escolhido.
-        const salvar = () => acao(() => api('PUT', `/api/cursos/${curso.id}/progresso`,
-            { progresso: curso.progresso + Number(campo.value) - feito, data: selecionado }));
-        campo.onkeydown = e => { if (e.key === 'Enter') salvar(); };
-        linha.append(rotulo, botao('Salvar', 'primario', salvar));
-        area.append(linha);
+        if (Number(campo.value) !== feito) {
+            await api('PUT', `/api/cursos/${curso.id}/progresso`,
+                { progresso: curso.progresso + Number(campo.value) - feito, data });
+        }
+        if (nota.value.trim() !== (anotacao ?? '')) {
+            await api('PUT', '/api/anotacoes', { cursoId: curso.id, data, texto: nota.value });
+        }
+    });
+    for (const c of [campo, nota]) c.onkeydown = e => { if (e.key === 'Enter') salvar(); };
+    linha.append(rotulo, rotuloNota, botao('Salvar', 'primario', salvar));
+    return linha;
+}
+
+// A anotação mais recente do curso antes de `dataIso` (o "onde parei" da sessão anterior).
+function ultimaAnotacao(cursoId, dataIso) {
+    return [...estado.historico, ...estado.dias]
+        .filter(d => d.hoje.curso?.id === cursoId && d.anotacao && d.data < dataIso)
+        .reduce((ultima, d) => (!ultima || d.data > ultima.data ? d : ultima), null);
+}
+
+// As metas abertas do curso numa linha só: até onde você chegou e onde fica cada meta (alvo e prazo).
+function linhaDoTempo(metas, curso) {
+    const fim = Math.max(curso.progresso, ...metas.map(m => m.valorAlvo));
+    const linha = el('div', undefined, 'linha-do-tempo');
+    linha.style.setProperty('--cor', corDoCurso(curso.id));
+    linha.setAttribute('role', 'img');
+    linha.setAttribute('aria-label', `Você está em ${curso.progresso}. Metas: `
+        + metas.map(m => `${m.valorAlvo} até ${formatarData(m.dataLimite, false)}`).join(', '));
+    const feito = el('div', undefined, 'trilho-feito');
+    feito.style.width = `${curso.progresso / fim * 100}%`;
+    linha.append(feito, ...metas.map(m => {
+        const marco = el('div', undefined, 'marco');
+        marco.classList.toggle('alcancado', curso.progresso >= m.valorAlvo);
+        marco.style.left = `${m.valorAlvo / fim * 100}%`;
+        marco.title = m.descricao || 'Meta sem descrição';
+        marco.append(el('strong', String(m.valorAlvo)), el('span', formatarData(m.dataLimite, false)));
+        return marco;
+    }));
+    return linha;
+}
+
+// Mapa de estudo: uma coluna por semana (segunda em cima); `dias` precisa começar numa segunda.
+// Mais amarelo = mais estudo naquele dia, em relação ao maior dia daquele curso no período.
+function desenharMapa(mapa = document.getElementById('mapa'), dias = estado.historico, periodo = 'Últimas 13 semanas') {
+    const maximo = {};
+    for (const { hoje, feito } of dias) {
+        if (hoje.curso) maximo[hoje.curso.id] = Math.max(maximo[hoje.curso.id] ?? 0, feito);
     }
+    mapa.replaceChildren(...dias.map(({ data, hoje, feito, situacao }) => {
+        const celula = el('span', undefined, 'celula');
+        const curso = hoje.curso;
+        if (!curso) {
+            celula.classList.add('livre');
+            celula.title = `${formatarData(data, false)}: livre`;
+            return celula;
+        }
+        celula.dataset.nivel = nivelDoDia(feito, maximo[curso.id]);
+        if (situacao) celula.classList.add(situacao);
+        const unidade = (curso.unidade || 'itens').toLowerCase();
+        celula.title = `${formatarData(data, false)}: ` + (feito ? `${feito} ${unidade} de ${curso.nome}`
+            : situacao === 'folga' ? `folga (${curso.nome})` : situacao === 'perdido' ? `perdido (${curso.nome})` : curso.nome);
+        return celula;
+    }));
+    const feitos = dias.filter(d => d.situacao === 'feito').length;
+    const perdidos = dias.filter(d => d.situacao === 'perdido').length;
+    mapa.setAttribute('aria-label', `${periodo}: ${feitos} dias de estudo e ${perdidos} perdidos.`);
 }
 
 function cartaoDeMeta(meta, curso, unidade) {
@@ -342,6 +453,12 @@ function cartaoDeMeta(meta, curso, unidade) {
     }
 
     cartao.append(topo, barra, base);
+    if (curso.progresso < meta.valorAlvo) {
+        const chega = previsaoDoCurso(curso.id, meta.valorAlvo - curso.progresso);
+        cartao.append(el('p', chega
+            ? `No seu ritmo, chega lá em ${dataCurta(chega)}${chega > meta.dataLimite ? ', depois do prazo' : ''}.`
+            : 'Sem estudo nas últimas 4 semanas para prever quando chega.', chega && chega > meta.dataLimite ? 'previsao vencida' : 'previsao'));
+    }
     return cartao;
 }
 
@@ -522,6 +639,16 @@ function novaMeta(cursoId) {
 
 let leitura = 0; // conta as leituras: uma resposta atrasada de uma leitura antiga é descartada
 
+// Os dias de uma resposta do /api/calendario, cada um com a situação: feito, folga, perdido ou null.
+function comSituacao({ dias, inicio }, hojeIso) {
+    return dias.map(({ data, hoje, feito, folga, anotacao }) => {
+        const cursoId = hoje.curso?.id ?? null;
+        const situacao = situacaoDoDia(data, hojeIso, cursoId, feito, inicio[cursoId], folga);
+        // Curso sem meta aberta (terminado): não há o que perder.
+        return { data, hoje, feito, folga, anotacao, situacao: situacao === 'perdido' && !hoje.meta ? null : situacao };
+    });
+}
+
 async function recarregar() {
     const minha = ++leitura;
     const agora = new Date();
@@ -532,8 +659,9 @@ async function recarregar() {
         : diasDaSemana(new Date(atual.getFullYear(), atual.getMonth(), atual.getDate() + 7 * deslocamento));
     if (!datas.includes(selecionado)) selecionado = datas.includes(hojeIso) ? hojeIso : datas[0];
 
-    // shortcut: a sequência só olha 60 dias para trás; se passar disso, buscar um período maior.
-    const antes = paraIso(new Date(agora.getFullYear(), agora.getMonth(), agora.getDate() - 60));
+    // Histórico: 13 semanas inteiras até hoje (o mapa, a sequência e o ritmo da previsão saem dele).
+    // shortcut: a sequência não passa de 13 semanas; se precisar, buscar um período maior.
+    const antes = paraIso(new Date(atual.getFullYear(), atual.getMonth(), atual.getDate() - 7 * 12));
     const [cursos, rodizio, avisos, calendario, historico] = await Promise.all([
         api('GET', '/api/cursos'), api('GET', '/api/rodizio'), api('GET', `/api/avisos?data=${hojeIso}`),
         api('GET', `/api/calendario?de=${datas[0]}&ate=${datas.at(-1)}`),
@@ -541,27 +669,24 @@ async function recarregar() {
     ]);
     if (minha !== leitura) return; // trocaram de semana ou de visão enquanto esta leitura chegava
 
-    const comSituacao = ({ dias, inicio }) => dias.map(({ data, hoje, feito }) => {
-        const cursoId = hoje.curso?.id ?? null;
-        const situacao = situacaoDoDia(data, hojeIso, cursoId, feito, inicio[cursoId]);
-        // Curso sem meta aberta (terminado): não há o que perder.
-        return { data, hoje, feito, situacao: situacao === 'perdido' && !hoje.meta ? null : situacao };
-    });
+    const passado = comSituacao(historico, hojeIso);
     estado = {
-        cursos, rodizio, hojeIso, dias: comSituacao(calendario),
-        sequencia: sequencia(comSituacao(historico).map(d => d.situacao)),
+        cursos, rodizio, hojeIso, dias: comSituacao(calendario, hojeIso), historico: passado, inicio: historico.inicio,
+        sequencia: sequencia(passado.map(d => d.situacao)),
     };
     document.getElementById('semana-atual').disabled = deslocamento === 0;
     document.querySelector('.navegacao').hidden = visao === 'mes';
     document.getElementById('dias-semana').hidden = visao !== 'mes';
-    document.querySelector('h1').textContent = visao === 'mes' ? 'Meu mês' : 'Minha semana';
+    document.getElementById('titulo-calendario').textContent = visao === 'mes' ? 'Meu mês' : 'Minha semana';
     document.getElementById('ver-semana').setAttribute('aria-pressed', visao === 'semana');
     document.getElementById('ver-mes').setAttribute('aria-pressed', visao === 'mes');
 
     desenharAvisos(avisos);
+    desenharMapa();
     desenharSemana();
     desenharJanela();
     await desenharDetalhe();
+    await mostrarTela(); // as outras abas também usam `estado` (a da semana já foi desenhada acima)
 }
 
 // Roda uma alteração, mostra o erro se houver e recarrega a tela. Devolve true se deu certo.
@@ -593,6 +718,47 @@ function mudarVisao(v) {
 }
 document.getElementById('ver-semana').onclick = () => mudarVisao('semana');
 document.getElementById('ver-mes').onclick = () => mudarVisao('mes');
+
+// ---------- Lembrete diário ----------
+// Com esta página aberta, avisa no horário escolhido se o curso de hoje ainda não teve registro.
+// O horário fica no navegador (localStorage); vazio desliga.
+const campoLembrete = document.getElementById('hora-lembrete');
+campoLembrete.value = localStorage.getItem('lembrete') || '';
+
+function mostrarEstadoLembrete() {
+    const texto = document.getElementById('estado-lembrete');
+    if (!('Notification' in window)) texto.textContent = 'Este navegador não mostra notificações.';
+    else if (campoLembrete.value && Notification.permission === 'denied') texto.textContent = 'O navegador bloqueou as notificações deste site; libere nas configurações dele.';
+    else texto.textContent = campoLembrete.value ? 'Funciona com esta página aberta (pode ficar numa aba em segundo plano).' : '';
+}
+
+campoLembrete.onchange = async () => {
+    if (campoLembrete.value && 'Notification' in window && Notification.permission === 'default') {
+        await Notification.requestPermission();
+    }
+    localStorage.setItem('lembrete', campoLembrete.value);
+    mostrarEstadoLembrete();
+};
+
+async function verificarLembrete() {
+    const hora = localStorage.getItem('lembrete');
+    if (!hora || !('Notification' in window) || Notification.permission !== 'granted') return;
+    const agora = new Date();
+    const hojeIso = paraIso(agora);
+    if (agora.toTimeString().slice(0, 5) < hora || localStorage.getItem('lembrete-avisado') === hojeIso) return;
+    if (estado.hojeIso !== hojeIso) await recarregar(); // a página ficou aberta de um dia para o outro
+    const dia = estado.historico.find(d => d.data === hojeIso);
+    if (!dia?.hoje.curso || !dia.hoje.meta || dia.feito > 0 || dia.folga) return;
+    localStorage.setItem('lembrete-avisado', hojeIso);
+    const { curso, ritmoPorSessao, meta } = dia.hoje;
+    new Notification(`Hoje é dia de ${curso.nome}`, {
+        body: ritmoPorSessao > 0
+            ? `${ritmoPorSessao} ${(curso.unidade || 'itens').toLowerCase()} para a meta de ${formatarData(meta.dataLimite, false)}.`
+            : 'Registre o que você estudou hoje.',
+    });
+}
+mostrarEstadoLembrete();
+setInterval(() => verificarLembrete().catch(mostrarErro), 60_000);
 
 document.getElementById('abrir-cadastro').onclick = abrirAssistente;
 document.getElementById('fechar-cadastro').onclick = () => cadastro.close();
@@ -693,4 +859,4 @@ formMeta.querySelector('[data-papel=excluir]').onclick = async () => {
     if (await acao(() => api('DELETE', `/api/metas/${id}`))) cadastro.close();
 };
 
-recarregar().catch(mostrarErro);
+// O primeiro recarregar() fica no fim do telas.js: ele chama mostrarTela(), que só existe depois que o telas.js carrega.

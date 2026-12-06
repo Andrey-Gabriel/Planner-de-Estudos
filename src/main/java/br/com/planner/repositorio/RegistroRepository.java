@@ -22,6 +22,9 @@ public class RegistroRepository {
     private static final String DO_PERIODO = "SELECT curso_id, data, quantidade FROM registro "
             + "WHERE data BETWEEN ? AND ? ORDER BY data, curso_id";
 
+    // Todos os registros de um curso, por data. Um "?": curso_id.
+    private static final String DO_CURSO = "SELECT curso_id, data, quantidade FROM registro WHERE curso_id = ? ORDER BY data";
+
     // O primeiro dia com registro de cada curso.
     private static final String INICIO_POR_CURSO = "SELECT curso_id, MIN(data) AS inicio FROM registro GROUP BY curso_id";
 
@@ -46,6 +49,11 @@ public class RegistroRepository {
         return jdbc.query(DO_PERIODO, (rs, n) -> new Registro(
                 rs.getLong("curso_id"), rs.getDate("data").toLocalDate(), rs.getInt("quantidade")),
                 Date.valueOf(de), Date.valueOf(ate));
+    }
+
+    public List<Registro> doCurso(long cursoId) {
+        return jdbc.query(DO_CURSO, (rs, n) -> new Registro(
+                rs.getLong("curso_id"), rs.getDate("data").toLocalDate(), rs.getInt("quantidade")), cursoId);
     }
 
     public Map<Long, LocalDate> inicioPorCurso() {

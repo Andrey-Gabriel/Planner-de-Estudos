@@ -283,6 +283,102 @@ class ApiTest {
     }
 
     @Test
+    void folgaEAnotacaoAparecemNoCalendario() throws Exception {
+        long id = criaCurso();
+        poeNoRodizio(2, id);
+        mvc.perform(put("/api/folgas/2026-12-08")).andExpect(status().isNoContent());
+        mvc.perform(put("/api/anotacoes").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"cursoId\": " + id + ", \"data\": \"2026-12-08\", \"texto\": \" parei na aula 12 \"}"))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/calendario?de=2026-12-08&ate=2026-12-08"))
+                .andExpect(jsonPath("$.dias[0].folga").value(true))
+                .andExpect(jsonPath("$.dias[0].anotacao").value("parei na aula 12"));
+
+        // Desmarcar a folga e mandar texto vazio apagam os dois.
+        mvc.perform(delete("/api/folgas/2026-12-08")).andExpect(status().isNoContent());
+        mvc.perform(put("/api/anotacoes").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"cursoId\": " + id + ", \"data\": \"2026-12-08\", \"texto\": \"\"}"))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/calendario?de=2026-12-08&ate=2026-12-08"))
+                .andExpect(jsonPath("$.dias[0].folga").value(false))
+                .andExpect(jsonPath("$.dias[0].anotacao").doesNotExist());
+    }
+
+    @Test
+    void anotacaoLongaOuDeCursoInexistenteEhRecusada() throws Exception {
+        long id = criaCurso();
+        mvc.perform(put("/api/anotacoes").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"cursoId\": " + id + ", \"data\": \"2026-12-08\", \"texto\": \"" + "x".repeat(256) + "\"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(put("/api/anotacoes").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"cursoId\": 999999, \"data\": \"2026-12-08\", \"texto\": \"x\"}"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void historicoDoCursoTrazMetasConcluidasRegistrosEAnotacoes() throws Exception {
+        long id = criaCurso();
+        long feita = criaMeta(id, "feita");
+        criaMeta(id, "aberta");
+        mvc.perform(put("/api/metas/" + feita + "/concluir"));
+        mvc.perform(put("/api/cursos/" + id + "/progresso").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"progresso\": 7, \"data\": \"2026-12-08\"}"));
+        mvc.perform(put("/api/anotacoes").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"cursoId\": " + id + ", \"data\": \"2026-12-08\", \"texto\": \"parei na 7\"}"));
+
+        mvc.perform(get("/api/cursos/" + id + "/historico"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.curso.progresso").value(7))
+                .andExpect(jsonPath("$.metas.length()").value(2))
+                .andExpect(jsonPath("$.registros[0].quantidade").value(7))
+                .andExpect(jsonPath("$.anotacoes[0].texto").value("parei na 7"));
+        mvc.perform(get("/api/cursos/999999/historico")).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void backupVaiEVolta() throws Exception {
+        long id = criaCurso();
+        criaMeta(id, "meta do backup");
+        poeNoRodizio(2, id);
+        mvc.perform(put("/api/cursos/" + id + "/progresso").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"progresso\": 9, \"data\": \"2026-12-08\"}"));
+        mvc.perform(put("/api/folgas/2026-12-09"));
+        mvc.perform(put("/api/anotacoes").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"cursoId\": " + id + ", \"data\": \"2026-12-08\", \"texto\": \"nota\"}"));
+
+        String copia = mvc.perform(get("/api/backup")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.registro[0].data").value("2026-12-08"))
+                .andReturn().getResponse().getContentAsString();
+
+        mvc.perform(delete("/api/cursos/" + id)).andExpect(status().isNoContent());
+        mvc.perform(post("/api/backup").contentType(MediaType.APPLICATION_JSON).content(copia))
+                .andExpect(status().isNoContent());
+
+        mvc.perform(get("/api/cursos/" + id + "/historico"))
+                .andExpect(jsonPath("$.curso.progresso").value(9))
+                .andExpect(jsonPath("$.metas[0].descricao").value("meta do backup"))
+                .andExpect(jsonPath("$.registros[0].quantidade").value(9))
+                .andExpect(jsonPath("$.anotacoes[0].texto").value("nota"));
+        mvc.perform(get("/api/rodizio")).andExpect(jsonPath("$.2").value(id));
+        mvc.perform(get("/api/calendario?de=2026-12-09&ate=2026-12-09")).andExpect(jsonPath("$.dias[0].folga").value(true));
+        jdbc.update("DELETE FROM folga");
+    }
+
+    @Test
+    void backupInvalidoNaoApagaNada() throws Exception {
+        long id = criaCurso();
+        mvc.perform(post("/api/backup").contentType(MediaType.APPLICATION_JSON).content("{\"folga\": []}"))
+                .andExpect(status().isBadRequest());
+        // Meta apontando para um curso que não existe: o banco recusa e a transação desfaz o DELETE.
+        mvc.perform(post("/api/backup").contentType(MediaType.APPLICATION_JSON).content("""
+                        {"curso": [], "meta": [{"id_meta": 1, "curso_id": 999999, "descricao": "x",
+                          "valor_alvo": 1, "data_limite": "2026-12-19", "concluida": false}]}
+                        """))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/cursos")).andExpect(jsonPath("$[0].id").value(id));
+    }
+
+    @Test
     void excluirCursoComRegistro() throws Exception {
         long id = criaCurso();
         mvc.perform(put("/api/cursos/" + id + "/progresso").contentType(MediaType.APPLICATION_JSON)

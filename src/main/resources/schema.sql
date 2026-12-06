@@ -50,3 +50,18 @@ PRIMARY KEY (dia_semana, desde),
 CONSTRAINT chk_historico_dia CHECK (dia_semana BETWEEN 1 AND 7),
 CONSTRAINT fk_historico_curso FOREIGN KEY (curso_id) REFERENCES curso (id_curso)
 );
+
+-- Dias de folga planejada (viagem, prova, doença): não contam como perdidos nem quebram a sequência.
+CREATE TABLE IF NOT EXISTS folga (
+data		DATE PRIMARY KEY
+);
+
+-- Anotação de uma sessão ("parei na aula 112"). ON DELETE CASCADE: excluir o curso apaga as anotações dele.
+CREATE TABLE IF NOT EXISTS anotacao (
+curso_id	INT NOT NULL,
+data		DATE NOT NULL,
+texto		VARCHAR(255) NOT NULL,
+
+PRIMARY KEY (curso_id, data),
+CONSTRAINT fk_anotacao_curso FOREIGN KEY (curso_id) REFERENCES curso (id_curso) ON DELETE CASCADE
+);

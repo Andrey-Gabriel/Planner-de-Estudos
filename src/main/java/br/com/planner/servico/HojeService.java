@@ -3,7 +3,9 @@ package br.com.planner.servico;
 import br.com.planner.dominio.Curso;
 import br.com.planner.dominio.Meta;
 import br.com.planner.dominio.RitmoCalculator;
+import br.com.planner.repositorio.AnotacaoRepository;
 import br.com.planner.repositorio.CursoRepository;
+import br.com.planner.repositorio.FolgaRepository;
 import br.com.planner.repositorio.MetaRepository;
 import br.com.planner.repositorio.Registro;
 import br.com.planner.repositorio.RegistroRepository;
@@ -26,14 +28,18 @@ public class HojeService {
     private final CursoRepository cursos;
     private final MetaRepository metas;
     private final RegistroRepository registros;
+    private final FolgaRepository folgas;
+    private final AnotacaoRepository anotacoes;
 
     // O Spring entrega os repositórios prontos pelo construtor.
     public HojeService(RodizioRepository rodizio, CursoRepository cursos, MetaRepository metas,
-                       RegistroRepository registros) {
+                       RegistroRepository registros, FolgaRepository folgas, AnotacaoRepository anotacoes) {
         this.rodizio = rodizio;
         this.cursos = cursos;
         this.metas = metas;
         this.registros = registros;
+        this.folgas = folgas;
+        this.anotacoes = anotacoes;
     }
 
     public HojeDto hoje(LocalDate data) {
@@ -76,12 +82,17 @@ public class HojeService {
                     + MAXIMO_DE_DIAS + " dias.");
         }
         List<Registro> doPeriodo = registros.doPeriodo(de, ate);
+        Set<LocalDate> deFolga = folgas.doPeriodo(de, ate);
+        List<AnotacaoRepository.Anotacao> notas = anotacoes.doPeriodo(de, ate);
         List<CalendarioDto.Dia> dias = de.datesUntil(ate.plusDays(1)).map(data -> {
             HojeDto dia = hoje(data);
             int feito = dia.curso() == null ? 0 : doPeriodo.stream()
                     .filter(r -> r.cursoId() == dia.curso().getId() && r.data().equals(data))
                     .mapToInt(Registro::quantidade).sum();
-            return new CalendarioDto.Dia(data, dia, feito);
+            String anotacao = dia.curso() == null ? null : notas.stream()
+                    .filter(a -> a.cursoId() == dia.curso().getId() && a.data().equals(data))
+                    .map(AnotacaoRepository.Anotacao::texto).findFirst().orElse(null);
+            return new CalendarioDto.Dia(data, dia, feito, deFolga.contains(data), anotacao);
         }).toList();
         return new CalendarioDto(dias, registros.inicioPorCurso());
     }

@@ -45,18 +45,20 @@ function diasAte(ateIso, deIso) {
     return Math.round((utc(ateIso) - utc(deIso)) / 86_400_000);
 }
 
-// Cor fixa de cada curso (tons de lápis de cor; o azul-caneta fica só para o destaque), escolhida pelo id.
-// Com mais de 6 cursos, as cores se repetem.
-const PALETA = ['#7d8799', '#c99a12', '#3f8f63', '#c0623f', '#7d62b0', '#2f86a6'];
+// Cor fixa de cada curso, escolhida pelo id. São variáveis do app.css (um tom para o tema claro e outro
+// para o escuro), validadas para daltonismo com a skill de dataviz. Com mais de 6 cursos, as cores se repetem.
+const PALETA = Array.from({ length: 6 }, (_, i) => `var(--curso-${i})`);
 function corDoCurso(id) {
     return PALETA[id % PALETA.length];
 }
 
-// O que aconteceu num dia: 'feito' (estudou), 'perdido' (dia passado do curso sem estudo) ou null.
+// O que aconteceu num dia: 'feito' (estudou), 'folga' (folga planejada, sem estudo),
+// 'perdido' (dia passado do curso sem estudo) ou null.
 // Só conta como perdido a partir do primeiro registro do curso: antes disso não há histórico.
-function situacaoDoDia(dataIso, hojeIso, cursoId, quantidade, inicioIso) {
+function situacaoDoDia(dataIso, hojeIso, cursoId, quantidade, inicioIso, folga = false) {
     if (cursoId == null) return null;
     if (quantidade > 0) return 'feito';
+    if (folga) return 'folga';
     if (dataIso < hojeIso && inicioIso && dataIso >= inicioIso) return 'perdido';
     return null;
 }
@@ -69,6 +71,64 @@ function sequencia(situacoes) {
         if (situacoes[i] === 'feito') dias++;
     }
     return dias;
+}
+
+// Quando falta `restante` acabar, no ritmo de `feitoNoPeriodo` a cada `diasDoPeriodo` dias corridos.
+// Devolve a data "AAAA-MM-DD", ou null se não houve estudo no período (sem ritmo, não há previsão).
+function previsaoTermino(restante, feitoNoPeriodo, diasDoPeriodo, hojeIso) {
+    if (restante <= 0) return hojeIso;
+    if (feitoNoPeriodo <= 0) return null;
+    const dias = Math.ceil(restante / (feitoNoPeriodo / diasDoPeriodo));
+    const [a, m, d] = hojeIso.split('-').map(Number);
+    return paraIso(new Date(a, m - 1, d + dias));
+}
+
+// Tom do dia no mapa de estudo: 0 (nada) a 4 (o máximo daquele curso no período).
+function nivelDoDia(feito, maximo) {
+    if (feito <= 0 || maximo <= 0) return 0;
+    return Math.min(4, Math.ceil(feito / maximo * 4));
+}
+
+// A maior sequência de dias estudados no período ('perdido' zera; folga e dia livre só passam).
+function maiorSequencia(situacoes) {
+    let atual = 0, maior = 0;
+    for (const s of situacoes) {
+        if (s === 'perdido') atual = 0;
+        if (s === 'feito') maior = Math.max(maior, ++atual);
+    }
+    return maior;
+}
+
+// Soma dos registros por semana: as `semanas` semanas que terminam na de `ultimaSegundaIso`, da mais antiga à mais nova.
+function somaPorSemana(registros, ultimaSegundaIso, semanas) {
+    const [a, m, d] = ultimaSegundaIso.split('-').map(Number);
+    const lista = Array.from({ length: semanas }, (_, i) =>
+        ({ segunda: paraIso(new Date(a, m - 1, d - 7 * (semanas - 1 - i))), total: 0 }));
+    for (const { data, quantidade } of registros) {
+        const [ra, rm, rd] = data.split('-').map(Number);
+        const item = lista.find(x => x.segunda === paraIso(inicioDaSemana(new Date(ra, rm - 1, rd))));
+        if (item) item.total += quantidade;
+    }
+    return lista;
+}
+
+// Números para a tela de estatísticas, a partir dos dias com situação (ordem de data).
+// porDiaDaSemana: 0 = segunda ... 6 = domingo. porMes: dias estudados em cada mês, na ordem.
+function estatisticas(dias) {
+    const porDiaDaSemana = Array.from({ length: 7 }, () => ({ feitos: 0, perdidos: 0 }));
+    const porMes = new Map();
+    for (const { data, situacao } of dias) {
+        const [a, m, d] = data.split('-').map(Number);
+        const semana = porDiaDaSemana[(new Date(a, m - 1, d).getDay() + 6) % 7];
+        if (situacao === 'feito') semana.feitos++;
+        if (situacao === 'perdido') semana.perdidos++;
+        porMes.set(data.slice(0, 7), (porMes.get(data.slice(0, 7)) ?? 0) + (situacao === 'feito' ? 1 : 0));
+    }
+    return {
+        porDiaDaSemana,
+        porMes: [...porMes].map(([mes, diasEstudados]) => ({ mes, diasEstudados })),
+        maiorSequencia: maiorSequencia(dias.map(d => d.situacao)),
+    };
 }
 
 // Resumo da semana: por curso, quanto foi feito e quanto o ritmo previa; e quantos dias feitos e perdidos.
@@ -91,5 +151,5 @@ function resumoDaSemana(dias) {
 }
 
 if (typeof module !== 'undefined') {
-    module.exports = { paraIso, inicioDaSemana, diasDaSemana, diasDoMes, percentualMeta, diasAte, corDoCurso, situacaoDoDia, sequencia, resumoDaSemana, PALETA };
+    module.exports = { paraIso, inicioDaSemana, diasDaSemana, diasDoMes, percentualMeta, diasAte, corDoCurso, situacaoDoDia, sequencia, previsaoTermino, nivelDoDia, maiorSequencia, somaPorSemana, estatisticas, resumoDaSemana, PALETA };
 }

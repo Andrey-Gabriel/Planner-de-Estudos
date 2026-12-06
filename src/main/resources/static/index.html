@@ -6,42 +6,99 @@
     <title>Planner de Estudos</title>
     <link rel="preload" href="fonts/BricolageGrotesque.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="app.css">
+    <script>
+        // Tema antes de desenhar a página (senão ela pisca clara antes de ficar escura). 'auto' segue o sistema.
+        function aplicarTema() {
+            const tema = localStorage.getItem('tema') || 'auto';
+            const escuro = tema === 'escuro' || (tema === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+            document.documentElement.dataset.tema = escuro ? 'escuro' : 'claro';
+        }
+        aplicarTema();
+    </script>
 </head>
 <body>
 <main>
-    <header class="topo">
-        <div>
-            <div class="titulo-linha">
-                <h1>Minha semana</h1>
-                <nav class="navegacao" aria-label="Trocar de semana">
-                    <button id="semana-anterior" class="icone" aria-label="Semana anterior">‹</button>
-                    <button id="semana-atual" class="secundario pequeno">Hoje</button>
-                    <button id="semana-seguinte" class="icone" aria-label="Próxima semana">›</button>
-                </nav>
-            </div>
-            <p id="titulo-semana" class="suave"></p>
-        </div>
-        <div class="acoes-topo">
-            <div class="visao" role="group" aria-label="Visão do calendário">
-                <button id="ver-semana" class="secundario pequeno">Semana</button>
-                <button id="ver-mes" class="secundario pequeno">Mês</button>
-            </div>
-            <button id="abrir-cadastro" class="primario">+ Cadastrar</button>
-        </div>
-    </header>
-
-    <section id="placar" class="placar" aria-label="Placar"></section>
+    <nav class="abas" aria-label="Telas">
+        <a href="#semana">Semana</a>
+        <a href="#hoje">Hoje</a>
+        <a href="#cursos">Cursos</a>
+        <a href="#estatisticas">Estatísticas</a>
+        <a href="#rodizio">Rodízio</a>
+        <a href="#ajustes">Ajustes</a>
+    </nav>
 
     <p id="mensagem" class="erro" role="alert" hidden></p>
 
-    <section id="avisos" aria-label="Avisos" hidden></section>
+    <div data-tela="semana">
+        <header class="topo">
+            <div>
+                <div class="titulo-linha">
+                    <h1 id="titulo-calendario">Minha semana</h1>
+                    <nav class="navegacao" aria-label="Trocar de semana">
+                        <button id="semana-anterior" class="icone" aria-label="Semana anterior">‹</button>
+                        <button id="semana-atual" class="secundario pequeno">Esta semana</button>
+                        <button id="semana-seguinte" class="icone" aria-label="Próxima semana">›</button>
+                    </nav>
+                </div>
+                <p id="titulo-semana" class="suave"></p>
+            </div>
+            <div class="acoes-topo">
+                <div class="visao" role="group" aria-label="Visão do calendário">
+                    <button id="ver-semana" class="secundario pequeno">Semana</button>
+                    <button id="ver-mes" class="secundario pequeno">Mês</button>
+                </div>
+                <button id="abrir-cadastro" class="primario">+ Cadastrar</button>
+            </div>
+        </header>
 
-    <div id="dias-semana" class="dias-semana" aria-hidden="true" hidden>
-        <span>Seg</span><span>Ter</span><span>Qua</span><span>Qui</span><span>Sex</span><span>Sáb</span><span>Dom</span>
+        <section id="placar" class="placar" aria-label="Placar"></section>
+
+        <section id="avisos" aria-label="Avisos" hidden></section>
+
+        <div id="dias-semana" class="dias-semana" aria-hidden="true" hidden>
+            <span>Seg</span><span>Ter</span><span>Qua</span><span>Qui</span><span>Sex</span><span>Sáb</span><span>Dom</span>
+        </div>
+        <ol id="semana" aria-label="Dias do calendário"></ol>
+
+        <section id="detalhe" aria-live="polite"></section>
+
+        <section class="historico" aria-labelledby="titulo-historico">
+            <h2 id="titulo-historico">Últimas 13 semanas</h2>
+            <div id="mapa" class="mapa" role="img"></div>
+            <p class="suave legenda">Cada quadrado é um dia, de segunda (em cima) a domingo. Quanto mais amarelo, mais você estudou; contorno vermelho é dia perdido.</p>
+        </section>
     </div>
-    <ol id="semana" aria-label="Dias do calendário"></ol>
 
-    <section id="detalhe" aria-live="polite"></section>
+    <section data-tela="hoje" id="tela-hoje" hidden></section>
+    <section data-tela="cursos" id="tela-cursos" hidden></section>
+    <section data-tela="estatisticas" id="tela-estatisticas" hidden></section>
+    <section data-tela="rodizio" id="tela-rodizio" hidden></section>
+
+    <section data-tela="ajustes" id="tela-ajustes" hidden>
+        <h1>Ajustes</h1>
+
+        <h2>Aparência</h2>
+        <div class="visao" role="group" aria-label="Tema">
+            <button data-tema="claro" class="secundario pequeno">Claro</button>
+            <button data-tema="escuro" class="secundario pequeno">Escuro</button>
+            <button data-tema="auto" class="secundario pequeno">Igual ao sistema</button>
+        </div>
+
+        <h2>Lembrete diário</h2>
+        <p class="linha-ajuste">
+            <label class="linha">Avisar às <input type="time" id="hora-lembrete"></label>
+            <span id="estado-lembrete" class="suave"></span>
+        </p>
+        <p class="suave">Avisa só nos dias em que o curso do dia ainda não tem registro. Deixe vazio para desligar.</p>
+
+        <h2>Backup</h2>
+        <p class="suave">Um arquivo com todos os cursos, metas, rodízio, registros, folgas e anotações.</p>
+        <div class="botoes">
+            <button id="baixar-backup" class="primario">Baixar backup</button>
+            <label class="secundario botao-arquivo">Restaurar de um arquivo… <input type="file" id="restaurar-backup" accept="application/json,.json"></label>
+        </div>
+        <p id="estado-backup" class="sucesso" role="status" hidden></p>
+    </section>
 </main>
 
 <dialog id="cadastro" aria-labelledby="titulo-cadastro">
@@ -127,12 +184,13 @@
 <dialog id="confirmar" class="confirmar" aria-labelledby="texto-confirmar">
     <p id="texto-confirmar"></p>
     <form method="dialog" class="botoes">
-        <button value="sim" class="perigo">Excluir</button>
+        <button value="sim" id="sim-confirmar" class="perigo">Excluir</button>
         <button value="nao" id="nao-confirmar" class="secundario">Cancelar</button>
     </form>
 </dialog>
 
 <script src="semana.js"></script>
 <script src="app.js"></script>
+<script src="telas.js"></script>
 </body>
 </html>

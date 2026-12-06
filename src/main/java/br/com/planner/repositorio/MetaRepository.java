@@ -28,6 +28,9 @@ public class MetaRepository {
     // Um "?": a data.
     private static final String ABERTAS_ATE_DATA = "SELECT * FROM meta WHERE concluida = FALSE AND data_limite <= ? ORDER BY data_limite";
 
+    // Todas as metas de um curso (abertas e concluídas), pela data_limite. Um "?": curso_id.
+    private static final String TODAS_DO_CURSO = "SELECT * FROM meta WHERE curso_id = ? ORDER BY data_limite";
+
     // UPDATE que marca a meta como concluída. Um "?": id_meta.
     private static final String CONCLUIR = "UPDATE meta SET concluida = TRUE WHERE id_meta = ?";
 
@@ -52,6 +55,10 @@ public class MetaRepository {
             rs.getInt("valor_alvo"),
             rs.getDate("data_limite").toLocalDate(),
             rs.getBoolean("concluida"));
+
+    public List<Meta> todasDoCurso(long cursoId) {
+        return jdbc.query(TODAS_DO_CURSO, MAPEADOR, cursoId);
+    }
 
     public Meta salvar(Meta m) {
         KeyHolder chave = new GeneratedKeyHolder();

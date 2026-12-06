@@ -1,6 +1,10 @@
 package br.com.planner.api;
 
 import br.com.planner.dominio.Curso;
+import br.com.planner.dominio.Meta;
+import br.com.planner.repositorio.AnotacaoRepository;
+import br.com.planner.repositorio.MetaRepository;
+import br.com.planner.repositorio.Registro;
 import br.com.planner.repositorio.CursoRepository;
 import br.com.planner.repositorio.RegistroRepository;
 import org.springframework.http.HttpStatus;
@@ -18,12 +22,26 @@ public class CursoController {
     // Corpo do PUT de progresso: {"progresso": 120, "data": "2026-12-08"}. Sem data, vale hoje.
     record ProgressoRequest(int progresso, LocalDate data) {}
 
+    // Tudo de um curso para a página dele: metas (abertas e concluídas), registros e anotações.
+    record HistoricoDto(Curso curso, List<Meta> metas, List<Registro> registros, List<AnotacaoRepository.Anotacao> anotacoes) {}
+
     private final CursoRepository cursos;
     private final RegistroRepository registros;
+    private final MetaRepository metas;
+    private final AnotacaoRepository anotacoes;
 
-    public CursoController(CursoRepository cursos, RegistroRepository registros) {
+    public CursoController(CursoRepository cursos, RegistroRepository registros, MetaRepository metas,
+                           AnotacaoRepository anotacoes) {
         this.cursos = cursos;
         this.registros = registros;
+        this.metas = metas;
+        this.anotacoes = anotacoes;
+    }
+
+    @GetMapping("/{id}/historico")
+    public HistoricoDto historico(@PathVariable long id) {
+        Curso curso = cursos.buscarPorId(id).orElseThrow(); // 404 se não existe
+        return new HistoricoDto(curso, metas.todasDoCurso(id), registros.doCurso(id), anotacoes.doCurso(id));
     }
 
     @GetMapping
