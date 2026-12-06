@@ -271,7 +271,8 @@ function desenharPlacar() {
 
     const blocos = [];
     for (const c of cursos) {
-        const b = bloco(String(c.feito), soFeito ? `${c.unidade} ${periodo}` : `de ${c.previsto} ${c.unidade} ${periodo}`, 'curso-placar');
+        // Sem previsto (meta alcançada ou sem meta), "de 0" não diz nada: só o feito.
+        const b = bloco(String(c.feito), soFeito || !c.previsto ? `${c.unidade} ${periodo}` : `de ${c.previsto} ${c.unidade} ${periodo}`, 'curso-placar');
         b.style.setProperty('--cor', corDoCurso(c.id));
         const nome = el('span', undefined, 'nome-placar');
         nome.append(el('span', undefined, 'cor-curso'), c.nome);
@@ -671,11 +672,11 @@ let leitura = 0; // conta as leituras: uma resposta atrasada de uma leitura anti
 
 // Os dias de uma resposta do /api/calendario, cada um com a situação: feito, folga, perdido ou null.
 function comSituacao({ dias, inicio }, hojeIso) {
-    return dias.map(({ data, hoje, feito, folga, anotacao }) => {
+    return dias.map(({ data, hoje, feito, folga, anotacao, minutos }) => {
         const cursoId = hoje.curso?.id ?? null;
         const situacao = situacaoDoDia(data, hojeIso, cursoId, feito, inicio[cursoId], folga);
         // Curso sem meta aberta (terminado): não há o que perder.
-        return { data, hoje, feito, folga, anotacao, situacao: situacao === 'perdido' && !hoje.meta ? null : situacao };
+        return { data, hoje, feito, folga, anotacao, minutos, situacao: situacao === 'perdido' && !hoje.meta ? null : situacao };
     });
 }
 

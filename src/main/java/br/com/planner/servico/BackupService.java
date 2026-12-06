@@ -24,6 +24,7 @@ public class BackupService {
         TABELAS.put("registro", List.of("curso_id", "data", "quantidade"));
         TABELAS.put("folga", List.of("data"));
         TABELAS.put("anotacao", List.of("curso_id", "data", "texto"));
+        TABELAS.put("sessao", List.of("curso_id", "data", "minutos"));
     }
 
     private final JdbcTemplate jdbc;

@@ -305,6 +305,31 @@ class ApiTest {
     }
 
     @Test
+    void sessoesDoMesmoDiaSomamEAparecemNoCalendario() throws Exception {
+        long id = criaCurso();
+        poeNoRodizio(2, id);
+        for (int minutos : new int[] {25, 20}) {
+            mvc.perform(put("/api/sessoes").contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"cursoId\": " + id + ", \"data\": \"2026-12-08\", \"minutos\": " + minutos + "}"))
+                    .andExpect(status().isNoContent());
+        }
+        mvc.perform(get("/api/calendario?de=2026-12-08&ate=2026-12-09"))
+                .andExpect(jsonPath("$.dias[0].minutos").value(45))
+                .andExpect(jsonPath("$.dias[1].minutos").value(0));
+    }
+
+    @Test
+    void sessaoSemMinutosOuDeCursoInexistenteEhRecusada() throws Exception {
+        long id = criaCurso();
+        mvc.perform(put("/api/sessoes").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"cursoId\": " + id + ", \"data\": \"2026-12-08\", \"minutos\": 0}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(put("/api/sessoes").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"cursoId\": 999999, \"data\": \"2026-12-08\", \"minutos\": 30}"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
     void anotacaoLongaOuDeCursoInexistenteEhRecusada() throws Exception {
         long id = criaCurso();
         mvc.perform(put("/api/anotacoes").contentType(MediaType.APPLICATION_JSON)

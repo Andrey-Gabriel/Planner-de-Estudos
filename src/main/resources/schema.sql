@@ -65,3 +65,14 @@ texto		VARCHAR(255) NOT NULL,
 PRIMARY KEY (curso_id, data),
 CONSTRAINT fk_anotacao_curso FOREIGN KEY (curso_id) REFERENCES curso (id_curso) ON DELETE CASCADE
 );
+
+-- Minutos de estudo de um curso num dia (o cronômetro da tela Hoje). Várias sessões no mesmo dia somam.
+CREATE TABLE IF NOT EXISTS sessao (
+curso_id	INT NOT NULL,
+data		DATE NOT NULL,
+minutos		INT NOT NULL,
+
+PRIMARY KEY (curso_id, data),
+CONSTRAINT chk_minutos CHECK (minutos >= 0),
+CONSTRAINT fk_sessao_curso FOREIGN KEY (curso_id) REFERENCES curso (id_curso) ON DELETE CASCADE
+);

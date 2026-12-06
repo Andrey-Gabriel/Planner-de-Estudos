@@ -148,6 +148,7 @@ progress::-moz-progress-bar { background: var(--color-accent); border-radius: 3p
 /* A sessão: o cronômetro grande, os botões embaixo. */
 .cronometro { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm); padding: var(--space-xl) var(--space-lg) var(--space-lg); }
 .cronometro .visor { flex: 1 0 100%; margin-bottom: var(--space-md); font-size: var(--text-figura); }
+.tempo-do-dia { flex: 1 0 100%; margin-top: var(--space-xs); color: var(--color-muted); font-size: var(--text-sm); }
 
 .hoje-lado .bloco-placar { padding: 0 var(--space-lg); }
 
@@ -277,6 +278,10 @@ progress::-moz-progress-bar { background: var(--color-accent); border-radius: 3p
 .marco:last-child { transform: translateX(-100%); align-items: flex-end; }
 .marco:last-child::before { right: 0; }
 .marco span { color: var(--color-muted); }
+/* Metas pares com o rótulo acima da linha: duas metas próximas não escrevem uma em cima da outra. */
+.linha-do-tempo { margin-top: var(--space-2xl); }
+.marco:nth-child(odd) { top: auto; bottom: -4px; flex-direction: column-reverse; padding: 0 0 var(--space-md); }
+.marco:nth-child(odd)::before { top: auto; bottom: 0; }
 
 /* =========================================================
    Cursos e a página de um curso
@@ -318,6 +323,8 @@ progress::-moz-progress-bar { background: var(--color-accent); border-radius: 3p
 .barra[data-nivel="4"] { background: var(--color-accent); }
 .valor-barra { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); padding-bottom: var(--space-2xs); font-size: var(--text-sm); font-weight: 600; white-space: nowrap; }
 .eixo { position: absolute; top: 100%; left: 0; padding-top: var(--space-xs); color: var(--color-muted); font-size: var(--text-xs); white-space: nowrap; }
+
+.coluna:last-child .eixo { left: auto; right: 0; } /* o rótulo da última barra não passa da borda */
 
 .graficos { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 0 var(--space-2xl); }
 .dica { margin: 0; padding: var(--space-sm) var(--space-md); color: var(--color-ink-2); }
@@ -413,6 +420,11 @@ dialog.confirmar form { display: flex; }
 
 @media (max-width: 60rem) {
     .hoje, .placar-semana { grid-template-columns: minmax(0, 1fr); }
+    /* Numa coluna só, a sessão (cronômetro) vem antes do registro: primeiro estuda, depois anota. */
+    .hoje { gap: var(--space-lg); }
+    .hoje-principal { display: contents; }
+    .hoje-principal > .progresso-hoje { order: 2; }
+    .hoje-lado { order: 1; }
     .curso-hoje { font-size: var(--text-3xl); }
     .grade-rodizio { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
 }

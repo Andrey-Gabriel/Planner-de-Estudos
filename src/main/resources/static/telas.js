@@ -131,7 +131,7 @@ function desenharHoje() {
     const lado = el('aside', undefined, 'hoje-lado');
     lado.setAttribute('aria-label', 'Sessão');
     const seguidos = estado.sequencia;
-    lado.append(cronometro(), ficha(String(seguidos), seguidos === 1 ? 'dia seguido estudando' : 'dias seguidos estudando'));
+    lado.append(cronometro(dia, curso), ficha(String(seguidos), seguidos === 1 ? 'dia seguido estudando' : 'dias seguidos estudando'));
     tela.replaceChildren(principal, lado);
 }
 
@@ -147,7 +147,14 @@ function formatarTempo(ms) {
     return h ? `${h}:${dois(m)}:${dois(s % 60)}` : `${dois(m)}:${dois(s % 60)}`;
 }
 
-function cronometro() {
+// Minutos como "45 min" ou "1 h 30 min".
+function formatarMinutos(minutos) {
+    const h = Math.floor(minutos / 60), m = minutos % 60;
+    return h ? `${h} h${m ? ` ${m} min` : ''}` : `${m} min`;
+}
+
+// `dia` e `curso`: o dia de hoje e o curso dele, para salvar o tempo da sessão no curso certo.
+function cronometro(dia, curso) {
     const caixa = el('div', undefined, 'cronometro');
     const visor = el('span', '', 'visor');
     visor.setAttribute('role', 'timer');
@@ -161,16 +168,31 @@ function cronometro() {
         guardarCronometro({ inicio: null, acumulado: 0 });
         atualizar();
     });
+    // Pausado e com pelo menos 1 minuto: salva o tempo no dia do curso e zera o cronômetro.
+    const minutosDaSessao = () => Math.round(lerCronometro().acumulado / 60_000);
+    const salvar = botao('', 'secundario', async () => {
+        const minutos = minutosDaSessao();
+        // Zera só depois que salvou (num erro o tempo não se perde) e antes do acao() redesenhar a tela.
+        await acao(async () => {
+            await api('PUT', '/api/sessoes', { cursoId: curso.id, data: estado.hojeIso, minutos });
+            guardarCronometro({ inicio: null, acumulado: 0 });
+        });
+    });
+    const total = el('p', '', 'tempo-do-dia');
     function atualizar() {
         const c = lerCronometro();
         visor.textContent = formatarTempo(c.acumulado + (c.inicio ? Date.now() - c.inicio : 0));
         alternar.textContent = c.inicio ? 'Pausar' : c.acumulado ? 'Continuar' : 'Começar sessão';
         zerar.hidden = !c.inicio && !c.acumulado;
+        salvar.hidden = c.inicio || minutosDaSessao() < 1;
+        salvar.textContent = `Salvar ${formatarMinutos(minutosDaSessao())}`;
+        total.textContent = dia.minutos ? `Hoje: ${formatarMinutos(dia.minutos)} de estudo salvos.` : '';
+        total.hidden = !dia.minutos;
     }
     clearInterval(relogio);
     relogio = setInterval(() => { if (caixa.isConnected) atualizar(); else clearInterval(relogio); }, 1000);
     atualizar();
-    caixa.append(visor, alternar, zerar);
+    caixa.append(visor, alternar, salvar, zerar, total);
     return caixa;
 }
 
@@ -346,7 +368,16 @@ async function desenharEstatisticas() {
     const graficos = el('div', undefined, 'graficos');
     const colunaSemana = el('div');
     colunaSemana.append(porSemana, dica);
-    graficos.append(colunaSemana, porMesGrafico);
+    // Tempo de estudo (o cronômetro salvo) por semana, nas últimas 12 semanas.
+    const tempo = somaPorSemana(dias.map(d => ({ data: d.data, quantidade: d.minutos })), paraIso(segunda), 12);
+    const porTempo = graficoDeBarras('Horas de estudo por semana, salvas pelo cronômetro', tempo.map((s, i) => ({
+        rotulo: `Semana de ${formatarData(s.segunda, false)}`,
+        valor: s.total,
+        rotuloValor: formatarMinutos(s.total),
+        detalhe: `Semana de ${formatarData(s.segunda, false)}: ${formatarMinutos(s.total)}`,
+        eixo: i % 3 === 0 || i === tempo.length - 1 ? formatarData(s.segunda, false) : '',
+    })));
+    graficos.append(colunaSemana, porMesGrafico, porTempo);
     tela.replaceChildren(el('h1', 'Estatísticas'), fichas, secaoMapa, graficos,
         el('h2', 'Por curso'), porCurso.size ? tabela : el('p', 'Nenhum dia de estudo no último ano.', 'suave'));
 }

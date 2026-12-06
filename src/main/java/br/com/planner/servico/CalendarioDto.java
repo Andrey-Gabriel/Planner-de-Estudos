@@ -10,5 +10,6 @@ public record CalendarioDto(List<Dia> dias, Map<Long, LocalDate> inicio) {
 
     // feito: quanto foi estudado do curso do dia, nesse dia (0 se nada ou se é dia livre).
     // folga: dia marcado como folga planejada. anotacao: a nota da sessão do curso do dia (null se não há).
-    public record Dia(LocalDate data, HojeDto hoje, int feito, boolean folga, String anotacao) {}
+    // minutos: o tempo de estudo do curso do dia, salvo pelo cronômetro (0 se nenhum).
+    public record Dia(LocalDate data, HojeDto hoje, int feito, boolean folga, String anotacao, int minutos) {}
 }
