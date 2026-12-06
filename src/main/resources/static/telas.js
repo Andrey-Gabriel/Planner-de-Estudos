@@ -1,8 +1,8 @@
-// As abas além da semana: Hoje, Cursos (e a página de cada curso), Estatísticas, Rodízio e Ajustes.
+// As abas além da semana: Hoje, Cursos (com o rodízio e a página de cada curso), Estatísticas e Ajustes.
 // Usa as funções e o `estado` do app.js (carregado antes). Texto do banco entra só por textContent.
 
 // ---------- Abas ----------
-// O endereço diz a tela: #semana, #hoje, #cursos, #curso/3, #estatisticas, #rodizio, #ajustes.
+// O endereço diz a tela: #semana, #hoje, #cursos, #curso/3, #estatisticas, #ajustes (#rodizio abre Cursos).
 
 const TELAS = {
     semana: async () => {}, // desenhada pelo recarregar() do app.js
@@ -10,7 +10,7 @@ const TELAS = {
     cursos: async () => desenharCursos(),
     curso: id => desenharCurso(id),
     estatisticas: () => desenharEstatisticas(),
-    rodizio: async () => desenharRodizio(),
+    rodizio: async () => desenharCursos(), // o rodízio mora na aba Cursos
     ajustes: async () => desenharAjustes(),
 };
 
@@ -22,7 +22,7 @@ function telaAtual() {
 // Mostra a aba do endereço (sem desenhar: no início da página os dados ainda não chegaram).
 function mostrarAba() {
     const { nome } = telaAtual();
-    const aba = nome === 'curso' ? 'cursos' : nome;
+    const aba = nome === 'curso' || nome === 'rodizio' ? 'cursos' : nome;
     document.querySelectorAll('[data-tela]').forEach(t => { t.hidden = t.dataset.tela !== aba; });
     document.querySelectorAll('.abas a').forEach(a => {
         if (a.getAttribute('href') === `#${aba}`) a.setAttribute('aria-current', 'page');
@@ -95,7 +95,7 @@ function desenharHoje() {
         // Próximo dia com curso no rodízio, a partir de amanhã.
         const hoje = diaDaSemana(estado.hojeIso);
         const proximo = [1, 2, 3, 4, 5, 6, 7].map(n => (hoje + n) % 7).find(i => estado.rodizio[i + 1] != null);
-        const texto = proximo == null ? 'Nenhum curso no rodízio ainda. Monte o seu na aba Rodízio.'
+        const texto = proximo == null ? 'Nenhum curso no rodízio ainda. Monte o seu na aba Cursos.'
             : `O próximo estudo é ${DIAS[proximo].toLowerCase()}: ${cursoPorId(estado.rodizio[proximo + 1])?.nome ?? ''}.`;
         tela.replaceChildren(cabecalho, el('h1', 'Hoje é dia livre'), el('p', texto, 'suave'));
         return;
@@ -224,7 +224,7 @@ function desenharCursos() {
                 : fim ? `No seu ritmo, termina em ${dataCurta(fim)}` : 'Sem estudo nas últimas 4 semanas', 'previsao'));
         return link;
     }));
-    tela.replaceChildren(topo, lista);
+    tela.replaceChildren(topo, lista, ...partesDoRodizio());
 }
 
 // Página de um curso: progresso, estudo por semana, metas (abertas e concluídas) e o diário de anotações.
@@ -335,7 +335,7 @@ async function desenharEstatisticas() {
     const comCurso = porDiaDaSemana.map((d, i) => ({ ...d, i })).filter(d => d.perdidos);
     const pior = comCurso.sort((a, b) => taxa(a) - taxa(b))[0];
     const dica = pior
-        ? el('p', `${DIAS[pior.i]} é o dia que você mais perde: ${pior.perdidos} de ${pior.feitos + pior.perdidos}. Vale pôr um curso mais leve nele, na aba Rodízio.`, 'dica')
+        ? el('p', `${DIAS[pior.i]} é o dia que você mais perde: ${pior.perdidos} de ${pior.feitos + pior.perdidos}. Vale pôr um curso mais leve nele, na aba Cursos.`, 'dica')
         : el('p', 'Nenhum dia perdido no último ano.', 'dica');
 
     const meses = porMes.slice(-12);
@@ -382,20 +382,28 @@ async function desenharEstatisticas() {
         el('h2', 'Por curso'), porCurso.size ? tabela : el('p', 'Nenhum dia de estudo no último ano.', 'suave'));
 }
 
-// ---------- Rodízio ----------
+// ---------- Rodízio (na aba Cursos) ----------
 // A semana em 7 colunas; cada uma escolhe o curso do dia (ou livre). Cada mudança é salva na hora.
 
-function desenharRodizio() {
-    const tela = document.getElementById('tela-rodizio');
+function partesDoRodizio() {
     const ativos = estado.cursos.filter(c => c.ativo);
+    const hoje = diaDaSemana(estado.hojeIso);
     const grade = el('ol', undefined, 'grade-rodizio');
     grade.append(...DIAS.map((nome, i) => {
         const dia = i + 1;
         const cursoId = estado.rodizio[dia];
         const item = el('li', undefined, 'dia-rodizio');
-        item.style.setProperty('--cor', cursoId != null ? corDoCurso(cursoId) : 'var(--linha)');
-        const rotulo = el('label', nome);
+        if (cursoId != null) item.style.setProperty('--cor', corDoCurso(cursoId));
+        else item.classList.add('livre');
+        if (i === hoje) item.classList.add('hoje');
+        // O cartão mostra o dia e o curso; o select fica por cima, invisível, e abre ao clicar em qualquer ponto.
+        const rotulo = el('label');
+        const topo = el('span', undefined, 'dia-nome');
+        topo.append(el('span', nome), ...(i === hoje ? [el('span', 'hoje', 'marca-hoje')] : []));
+        rotulo.append(topo, el('strong', cursoId != null ? cursoPorId(cursoId)?.nome ?? '' : 'Livre', 'curso-escolhido'),
+            el('span', 'Trocar', 'trocar'));
         const escolha = el('select');
+        escolha.setAttribute('aria-label', nome);
         const livre = el('option', 'Livre');
         livre.value = '';
         escolha.append(livre, ...ativos.map(c => {
@@ -408,7 +416,7 @@ function desenharRodizio() {
             await acao(() => escolha.value
                 ? api('PUT', `/api/rodizio/${dia}`, { cursoId: Number(escolha.value) })
                 : api('DELETE', `/api/rodizio/${dia}`));
-            document.querySelector(`#tela-rodizio [data-dia="${dia}"]`)?.focus(); // a grade foi redesenhada
+            document.querySelector(`#tela-cursos [data-dia="${dia}"]`)?.focus(); // a grade foi redesenhada
         };
         escolha.dataset.dia = dia;
         rotulo.append(escolha);
@@ -424,9 +432,9 @@ function desenharRodizio() {
         item.style.setProperty('--cor', corDoCurso(c.id));
         return item;
     }));
-    tela.replaceChildren(el('h1', 'Rodízio'),
+    return [el('h2', 'Rodízio'),
         el('p', 'O curso de cada dia da semana. As mudanças valem a partir de hoje; os dias que já passaram ficam com o curso que tinham.', 'suave'),
-        grade, resumo);
+        grade, resumo];
 }
 
 // ---------- Ajustes ----------

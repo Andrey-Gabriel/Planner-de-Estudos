@@ -24,6 +24,7 @@
 :root {
   --borda-campo: oklch(50% 0 0);       /* contorno dos campos: 3:1 contra o poço */
   --fundo-janela: oklch(0% 0 0 / 0.65);
+  --fundo-topo: oklch(25% 0.04 152);    /* a faixa das abas: grafite puxado pro verde, para destacar */
   --text-figura: 4.5rem;               /* o ritmo e o cronômetro na tela Hoje */
   /* O mapa de estudo: do verde apagado (pouco) ao verde vivo (o maior dia daquele curso). */
   --nivel-1: oklch(36% 0.07 152); --nivel-2: oklch(49% 0.11 152); --nivel-3: oklch(63% 0.15 152); --nivel-4: oklch(78% 0.17 152);
@@ -43,6 +44,7 @@
   --nivel-1: oklch(88% 0.06 152); --nivel-2: oklch(77% 0.11 152); --nivel-3: oklch(63% 0.14 152); --nivel-4: oklch(50% 0.14 152);
   --borda-campo: oklch(58% 0 0);
   --fundo-janela: oklch(0% 0 0 / 0.35);
+  --fundo-topo: oklch(90% 0.05 152);
   --shadow-card: 0 30px 60px -30px oklch(0% 0 0 / 0.3);
   --curso-0: oklch(52% 0.13 250); --curso-1: oklch(58% 0.14 55); --curso-2: oklch(62% 0.13 90);
   --curso-3: oklch(54% 0.15 350); --curso-4: oklch(54% 0.10 210); --curso-5: oklch(50% 0.14 300);
