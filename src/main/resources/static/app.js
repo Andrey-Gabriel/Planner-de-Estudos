@@ -11,6 +11,7 @@ const formMeta = document.getElementById('form-meta');
 
 let selecionado = null; // data "AAAA-MM-DD" do dia aberto
 let deslocamento = 0; // semanas a partir da atual: -1 = semana passada, 1 = próxima
+let visao = localStorage.getItem('visao') === 'mes' ? 'mes' : 'semana'; // 'mes' mostra o mês atual inteiro, sem setas
 let estado = { cursos: [], rodizio: {}, dias: [], hojeIso: '' }; // última leitura da API
 
 // ---------- Utilitários ----------
@@ -77,12 +78,13 @@ function desenharAvisos(avisos) {
     const area = document.getElementById('avisos');
     area.replaceChildren();
 
-    const perdidos = deslocamento === 0 ? estado.dias.filter(d => d.situacao === 'perdido') : [];
+    const segunda = paraIso(inicioDaSemana(new Date()));
+    const perdidos = estado.dias.filter(d => d.situacao === 'perdido' && d.data >= segunda);
     if (perdidos.length) {
         const lista = el('ul');
         lista.append(...perdidos.map(({ data, hoje }) => {
             const curso = hoje.curso;
-            const nomeDia = DIAS[estado.dias.findIndex(d => d.data === data)].toLowerCase();
+            const nomeDia = DIAS[estado.dias.findIndex(d => d.data === data) % 7].toLowerCase();
             // O ritmo novo é o do próximo dia deste curso na semana (a API já recalcula com o que faltou).
             const proximo = estado.dias.find(d => d.data >= estado.hojeIso && d.hoje.curso?.id === curso.id
                 && d.hoje.ritmoPorSessao > 0);
@@ -108,12 +110,16 @@ function desenharAvisos(avisos) {
 
 function desenharSemana() {
     const { dias, hojeIso } = estado;
-    document.getElementById('titulo-semana').textContent =
-        `${formatarData(dias[0].data, false)} – ${formatarData(dias[6].data, false)}`;
+    const mes = visao === 'mes';
+    const mesAtual = hojeIso.slice(0, 7); // "AAAA-MM"
+    document.getElementById('titulo-semana').textContent = mes
+        ? new Date().toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })
+        : `${formatarData(dias[0].data, false)} – ${formatarData(dias[6].data, false)}`;
     desenharResumo();
 
     const grade = document.getElementById('semana');
-    grade.style.gridTemplateColumns = dias.map(d => d.data === selecionado ? '2.3fr' : '1fr').join(' ');
+    grade.classList.toggle('mes', mes);
+    grade.style.gridTemplateColumns = mes ? '' : dias.map(d => d.data === selecionado ? '2.3fr' : '1fr').join(' ');
 
     grade.replaceChildren(...dias.map(({ data, hoje, feito, situacao }, i) => {
         const ehHoje = data === hojeIso;
@@ -125,14 +131,21 @@ function desenharSemana() {
         b.classList.toggle('selecionado', aberto);
         b.classList.toggle('livre', hoje.diaLivre);
         b.setAttribute('aria-pressed', aberto);
+        if (ehHoje) b.setAttribute('aria-current', 'date');
         if (!hoje.diaLivre) b.style.setProperty('--cor', corDoCurso(hoje.curso.id));
 
-        const nome = aberto ? `${DIAS[i]} ${data.slice(8)}` : `${CURTOS[i]} ${data.slice(8)}`;
-        b.append(el('span', ehHoje ? `${nome} · hoje` : nome, 'nome-dia'));
-
-        if (hoje.diaLivre) {
-            b.append(el('span', 'livre', 'curso-dia'));
+        if (mes) {
+            desenharCelulaDoMes(b, data, i, hoje, feito, situacao, passado);
+            b.classList.toggle('fora', data.slice(0, 7) !== mesAtual);
         } else {
+            const nome = el('span', aberto ? `${DIAS[i]} ${data.slice(8)}` : `${CURTOS[i]} ${data.slice(8)}`, 'nome-dia');
+            if (ehHoje) nome.append(' ', el('span', 'hoje', 'marca-hoje'));
+            b.append(nome);
+        }
+
+        if (!mes && hoje.diaLivre) {
+            b.append(el('span', 'livre', 'curso-dia'));
+        } else if (!mes) {
             const unidade = (hoje.curso.unidade || 'itens').toLowerCase();
             b.append(el('span', hoje.curso.nome, 'curso-dia'));
             const mostraRitmo = !passado && hoje.meta;
@@ -173,19 +186,37 @@ function desenharSemana() {
     }));
 }
 
+// Célula compacta do mês: número do dia, curso, ✓/✗ e o ritmo dos dias que ainda vêm.
+function desenharCelulaDoMes(b, data, i, hoje, feito, situacao, passado) {
+    const curso = hoje.diaLivre ? 'livre' : hoje.curso.nome;
+    b.setAttribute('aria-label', `${DIAS[i % 7]}, ${formatarData(data, false)}: ${curso}`);
+    b.append(el('span', String(Number(data.slice(8))), 'num-dia'), el('span', curso, 'curso-dia'));
+    if (situacao === 'feito') b.append(el('span', `✓ ${feito}`, 'feito'));
+    if (situacao === 'perdido') b.append(el('span', '✗ perdido', 'perdido'));
+    // Só nesta semana: mais adiante o ritmo é calculado como se nada fosse feito até lá e só cresce.
+    const nestaSemana = diasAte(data, paraIso(inicioDaSemana(new Date()))) < 7;
+    if (!passado && nestaSemana && situacao !== 'feito' && hoje.meta && hoje.ritmoPorSessao > 0) {
+        b.append(el('span', `${hoje.ritmoPorSessao} ${(hoje.curso.unidade || 'itens').toLowerCase()}`, 'ritmo-dia'));
+    }
+}
+
 // "Esta semana: Java 12 de 30 aulas · CNH 0 de 9 módulos · 1 dia feito · 1 perdido"
 function desenharResumo() {
-    const { cursos, feitos, perdidos } = resumoDaSemana(estado.dias.map(d => ({
+    const mes = visao === 'mes';
+    // No mês, os dias dos meses vizinhos (nas pontas da grade) ficam fora da conta.
+    const dias = mes ? estado.dias.filter(d => d.data.slice(0, 7) === estado.hojeIso.slice(0, 7)) : estado.dias;
+    const { cursos, feitos, perdidos } = resumoDaSemana(dias.map(d => ({
         curso: d.hoje.curso, feito: d.feito, ritmo: d.hoje.ritmoPorSessao, situacao: d.situacao,
     })));
     const area = document.getElementById('resumo-semana');
     area.hidden = !cursos.length && !feitos && !perdidos;
     // Numa semana já passada, o previsto (calculado com o progresso de agora) não faz sentido: só o feito.
-    const passada = deslocamento < 0;
+    // No mês também não: o previsto dos dias futuros supõe que nada será feito até lá.
+    const passada = deslocamento < 0 || mes;
     const partes = cursos.map(c => passada ? `${c.nome} ${c.feito} ${c.unidade}` : `${c.nome} ${c.feito} de ${c.previsto} ${c.unidade}`);
     if (feitos) partes.push(`${feitos} ${feitos === 1 ? 'dia feito' : 'dias feitos'}`);
     if (perdidos) partes.push(`${perdidos} ${perdidos === 1 ? 'perdido' : 'perdidos'}`);
-    area.replaceChildren(el('strong', deslocamento === 0 ? 'Esta semana: ' : 'Na semana: '), partes.join(' · '));
+    area.replaceChildren(el('strong', mes ? 'Este mês: ' : deslocamento === 0 ? 'Esta semana: ' : 'Na semana: '), partes.join(' · '));
 }
 
 // ---------- Metas do dia selecionado ----------
@@ -197,7 +228,7 @@ async function desenharDetalhe() {
     const ehHoje = selecionado === estado.hojeIso;
 
     if (hoje.diaLivre) {
-        area.replaceChildren(el('p', `Dia livre: nenhum curso no rodízio de ${DIAS[i].toLowerCase()}.`, 'suave'));
+        area.replaceChildren(el('p', `Dia livre: nenhum curso no rodízio de ${DIAS[i % 7].toLowerCase()}.`, 'suave'));
         return;
     }
 
@@ -280,7 +311,7 @@ let assistente = { etapa: 1, liberada: 1, cursoId: null };
 let editando = null; // null (assistente), 'curso' ou 'meta' (edição direta pelo ✎, sem etapas)
 
 const TEXTOS = {
-    'form-curso': { novo: 'Novo curso', editar: 'Editar curso', salvar: 'Salvar e continuar →' },
+    'form-curso': { novo: 'Novo curso', editar: 'Editar curso', salvar: 'Salvar e continuar' },
     'form-meta': { novo: 'Nova meta', editar: 'Editar meta', salvar: 'Adicionar meta' },
 };
 
@@ -448,18 +479,24 @@ function novaMeta(cursoId) {
 
 // ---------- Fluxo ----------
 
+let leitura = 0; // conta as leituras: uma resposta atrasada de uma leitura antiga é descartada
+
 async function recarregar() {
+    const minha = ++leitura;
     const agora = new Date();
     const hojeIso = paraIso(agora);
     const atual = inicioDaSemana(agora);
-    const datas = diasDaSemana(new Date(atual.getFullYear(), atual.getMonth(), atual.getDate() + 7 * deslocamento));
+    const datas = visao === 'mes'
+        ? diasDoMes(agora)
+        : diasDaSemana(new Date(atual.getFullYear(), atual.getMonth(), atual.getDate() + 7 * deslocamento));
     if (!datas.includes(selecionado)) selecionado = datas.includes(hojeIso) ? hojeIso : datas[0];
 
     const [cursos, rodizio, avisos, { registros, inicio }, ...respostas] = await Promise.all([
         api('GET', '/api/cursos'), api('GET', '/api/rodizio'), api('GET', `/api/avisos?data=${hojeIso}`),
-        api('GET', `/api/registros?de=${datas[0]}&ate=${datas[6]}`),
+        api('GET', `/api/registros?de=${datas[0]}&ate=${datas.at(-1)}`),
         ...datas.map(d => api('GET', `/api/hoje?data=${d}`)),
     ]);
+    if (minha !== leitura) return; // trocaram de semana ou de visão enquanto esta leitura chegava
     estado = {
         cursos, rodizio, hojeIso, dias: datas.map((data, i) => {
             const hoje = respostas[i];
@@ -471,6 +508,11 @@ async function recarregar() {
         }),
     };
     document.getElementById('semana-atual').disabled = deslocamento === 0;
+    document.querySelector('.navegacao').hidden = visao === 'mes';
+    document.getElementById('dias-semana').hidden = visao !== 'mes';
+    document.querySelector('h1').textContent = visao === 'mes' ? 'Meu mês' : 'Minha semana';
+    document.getElementById('ver-semana').setAttribute('aria-pressed', visao === 'semana');
+    document.getElementById('ver-mes').setAttribute('aria-pressed', visao === 'mes');
 
     desenharAvisos(avisos);
     desenharSemana();
@@ -499,6 +541,14 @@ function irParaSemana(n) {
 document.getElementById('semana-anterior').onclick = () => irParaSemana(deslocamento - 1);
 document.getElementById('semana-seguinte').onclick = () => irParaSemana(deslocamento + 1);
 document.getElementById('semana-atual').onclick = () => irParaSemana(0);
+
+function mudarVisao(v) {
+    visao = v;
+    localStorage.setItem('visao', v); // lembra a visão escolhida ao reabrir a página
+    irParaSemana(0);
+}
+document.getElementById('ver-semana').onclick = () => mudarVisao('semana');
+document.getElementById('ver-mes').onclick = () => mudarVisao('mes');
 
 document.getElementById('abrir-cadastro').onclick = abrirAssistente;
 document.getElementById('fechar-cadastro').onclick = () => cadastro.close();

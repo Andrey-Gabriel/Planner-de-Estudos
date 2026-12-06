@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Planner de Estudos</title>
-    <link rel="preload" href="fonts/InterVariable.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="fonts/BricolageGrotesque.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="app.css">
 </head>
 <body>
@@ -22,14 +22,23 @@
             <p id="titulo-semana" class="suave"></p>
             <p id="resumo-semana" class="resumo" hidden></p>
         </div>
-        <button id="abrir-cadastro" class="primario">+ Cadastrar</button>
+        <div class="acoes-topo">
+            <div class="visao" role="group" aria-label="Visão do calendário">
+                <button id="ver-semana" class="secundario pequeno">Semana</button>
+                <button id="ver-mes" class="secundario pequeno">Mês</button>
+            </div>
+            <button id="abrir-cadastro" class="primario">+ Cadastrar</button>
+        </div>
     </header>
 
     <p id="mensagem" class="erro" role="alert" hidden></p>
 
     <section id="avisos" aria-label="Avisos" hidden></section>
 
-    <ol id="semana" aria-label="Dias da semana"></ol>
+    <div id="dias-semana" class="dias-semana" aria-hidden="true" hidden>
+        <span>Seg</span><span>Ter</span><span>Qua</span><span>Qui</span><span>Sex</span><span>Sáb</span><span>Dom</span>
+    </div>
+    <ol id="semana" aria-label="Dias do calendário"></ol>
 
     <section id="detalhe" aria-live="polite"></section>
 </main>
@@ -56,7 +65,7 @@
 
         <div id="bloco-existente" class="bloco">
             <label>Usar um curso existente <select id="usar-existente"></select></label>
-            <button type="button" id="usar-curso" class="primario">Usar este curso →</button>
+            <button type="button" id="usar-curso" class="primario">Usar este curso</button>
         </div>
 
         <form id="form-curso">
@@ -70,7 +79,7 @@
             </div>
             <label class="linha"><input name="ativo" type="checkbox" checked> Ativo</label>
             <div class="botoes">
-                <button class="primario" data-papel="salvar">Salvar e continuar →</button>
+                <button class="primario" data-papel="salvar">Salvar e continuar</button>
                 <button type="button" class="perigo" data-papel="excluir" hidden>Excluir curso</button>
                 <button type="button" class="secundario" data-papel="cancelar" hidden>Cancelar edição</button>
             </div>
@@ -88,7 +97,7 @@
         <p class="suave">Cada mudança é salva na hora. Marcar um dia que já tem outro curso troca o curso daquele dia.</p>
         <div id="dias-do-curso" class="dias"></div>
         <div class="botoes">
-            <button type="button" id="ir-meta" class="primario">Próximo →</button>
+            <button type="button" id="ir-meta" class="primario">Próximo</button>
         </div>
     </section>
 

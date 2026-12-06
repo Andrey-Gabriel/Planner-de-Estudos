@@ -1,6 +1,6 @@
 // Teste das funções puras da tela. Rodar com: node src/test/js/semana.test.js
 const assert = require('node:assert/strict');
-const { inicioDaSemana, diasDaSemana, paraIso, percentualMeta, diasAte, corDoCurso } =
+const { inicioDaSemana, diasDaSemana, diasDoMes, paraIso, percentualMeta, diasAte, corDoCurso } =
     require('../../main/resources/static/semana.js');
 
 // Meses do Date começam em 0: new Date(2026, 11, 8) é 08/12/2026.
@@ -13,6 +13,13 @@ assert.deepEqual(diasDaSemana(new Date(2026, 11, 28)), [
     '2027-01-01', '2027-01-02', '2027-01-03',
 ]);
 
+// Dezembro/2026 começa numa terça e termina numa quinta: 5 semanas, de 30/11 a 03/01.
+const dezembro = diasDoMes(new Date(2026, 11, 15));
+assert.equal(dezembro.length, 35);
+assert.equal(dezembro[0], '2026-11-30');
+assert.equal(dezembro.at(-1), '2027-01-03');
+assert.equal(diasDoMes(new Date(2021, 1, 10)).length, 28); // fev/2021: começa na segunda e tem 28 dias, só 4 semanas
+
 assert.equal(percentualMeta(112, 150), 75);
 assert.equal(percentualMeta(200, 150), 100);
 assert.equal(percentualMeta(0, 150), 0);
@@ -22,7 +29,7 @@ assert.equal(diasAte('2026-12-07', '2026-12-08'), -1);
 assert.equal(diasAte('2027-01-01', '2026-12-31'), 1);
 
 // Cor do curso: paleta fixa de 6 cores, escolhida pelo id.
-assert.equal(corDoCurso(1), '#c9b458');
+assert.equal(corDoCurso(1), '#c99a12');
 assert.equal(corDoCurso(6), corDoCurso(0));
 assert.equal(new Set([0, 1, 2, 3, 4, 5].map(corDoCurso)).size, 6);
 

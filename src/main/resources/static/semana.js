@@ -19,6 +19,17 @@ function diasDaSemana(segunda) {
         paraIso(new Date(segunda.getFullYear(), segunda.getMonth(), segunda.getDate() + i)));
 }
 
+// Semanas inteiras (segunda a domingo) que cobrem o mês de `data`: 4 a 6 linhas, com dias dos meses vizinhos nas pontas.
+function diasDoMes(data) {
+    const ultimo = new Date(data.getFullYear(), data.getMonth() + 1, 0);
+    const dias = [];
+    for (let s = inicioDaSemana(new Date(data.getFullYear(), data.getMonth(), 1)); s <= ultimo;
+        s = new Date(s.getFullYear(), s.getMonth(), s.getDate() + 7)) {
+        dias.push(...diasDaSemana(s));
+    }
+    return dias;
+}
+
 // Quanto da meta já foi feito, de 0 a 100.
 function percentualMeta(progresso, alvo) {
     if (alvo <= 0) return 100;
@@ -34,9 +45,9 @@ function diasAte(ateIso, deIso) {
     return Math.round((utc(ateIso) - utc(deIso)) / 86_400_000);
 }
 
-// Cor fixa de cada curso (tons discretos; o laranja fica só para o destaque), escolhida pelo id.
+// Cor fixa de cada curso (tons de lápis de cor; o azul-caneta fica só para o destaque), escolhida pelo id.
 // Com mais de 6 cursos, as cores se repetem.
-const PALETA = ['#a3a3a3', '#c9b458', '#8fb39a', '#c98b6f', '#a596b8', '#7fa3b3'];
+const PALETA = ['#7d8799', '#c99a12', '#3f8f63', '#c0623f', '#7d62b0', '#2f86a6'];
 function corDoCurso(id) {
     return PALETA[id % PALETA.length];
 }
@@ -70,5 +81,5 @@ function resumoDaSemana(dias) {
 }
 
 if (typeof module !== 'undefined') {
-    module.exports = { paraIso, inicioDaSemana, diasDaSemana, percentualMeta, diasAte, corDoCurso, situacaoDoDia, resumoDaSemana, PALETA };
+    module.exports = { paraIso, inicioDaSemana, diasDaSemana, diasDoMes, percentualMeta, diasAte, corDoCurso, situacaoDoDia, resumoDaSemana, PALETA };
 }
