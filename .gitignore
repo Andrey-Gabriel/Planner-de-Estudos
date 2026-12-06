@@ -36,3 +36,6 @@ build/
 
 ### Hallmark (registros da skill de design) ###
 .hallmark/
+
+### Planos e especificações gerados pelo assistente (ficam só na máquina) ###
+docs/
