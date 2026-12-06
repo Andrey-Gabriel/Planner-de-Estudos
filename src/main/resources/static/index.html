@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Planner de Estudos</title>
+    <meta name="description" content="Planner de estudos: o curso de cada dia, o ritmo para cumprir as metas e o registro do que você estudou.">
     <link rel="preload" href="fonts/BricolageGrotesque.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="app.css">
     <script>
@@ -35,9 +36,9 @@
                 <div class="titulo-linha">
                     <h1 id="titulo-calendario">Minha semana</h1>
                     <nav class="navegacao" aria-label="Trocar de semana">
-                        <button id="semana-anterior" class="icone" aria-label="Semana anterior">‹</button>
+                        <button id="semana-anterior" class="icone" aria-label="Semana anterior"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
                         <button id="semana-atual" class="secundario pequeno">Esta semana</button>
-                        <button id="semana-seguinte" class="icone" aria-label="Próxima semana">›</button>
+                        <button id="semana-seguinte" class="icone" aria-label="Próxima semana"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
                     </nav>
                 </div>
                 <p id="titulo-semana" class="suave"></p>
@@ -51,7 +52,24 @@
             </div>
         </header>
 
-        <section id="placar" class="placar" aria-label="Placar"></section>
+        <!-- O placar: à esquerda, os números e o caderno das últimas 13 semanas; embaixo, um bloco por curso. -->
+        <section class="placar placar-semana" aria-label="Placar">
+            <div id="numeros" class="numeros"></div>
+            <div class="historico">
+                <h2 id="titulo-historico">Últimas 13 semanas</h2>
+                <div class="quadro">
+                    <div class="rotulos-mapa" aria-hidden="true"><span>Seg</span><span></span><span>Qua</span><span></span><span>Sex</span><span></span><span>Dom</span></div>
+                    <div id="mapa" class="mapa" role="group" aria-labelledby="titulo-historico"></div>
+                </div>
+                <ul class="legenda" aria-label="Legenda">
+                    <li><span class="celula" data-nivel="3"></span> estudou</li>
+                    <li><span class="celula perdido"></span> perdido</li>
+                    <li><span class="celula folga"></span> folga</li>
+                    <li><span class="celula livre"></span> livre</li>
+                </ul>
+            </div>
+            <div id="placar" class="cursos-placar"></div>
+        </section>
 
         <section id="avisos" aria-label="Avisos" hidden></section>
 
@@ -62,11 +80,6 @@
 
         <section id="detalhe" aria-live="polite"></section>
 
-        <section class="historico" aria-labelledby="titulo-historico">
-            <h2 id="titulo-historico">Últimas 13 semanas</h2>
-            <div id="mapa" class="mapa" role="img"></div>
-            <p class="suave legenda">Cada quadrado é um dia, de segunda (em cima) a domingo. Quanto mais amarelo, mais você estudou; contorno vermelho é dia perdido.</p>
-        </section>
     </div>
 
     <section data-tela="hoje" id="tela-hoje" hidden></section>

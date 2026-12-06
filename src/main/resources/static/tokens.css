@@ -1,0 +1,64 @@
+:root {
+  --space-3xs: 2px; --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 40px; --space-2xl: 64px; --space-3xl: 96px; --space-4xl: 144px;
+  --text-xs: 0.75rem; --text-sm: 0.875rem; --text-md: 1rem; --text-lg: 1.2rem; --text-xl: 1.44rem; --text-2xl: 1.728rem; --text-3xl: 2.074rem;
+  --text-display-s: 1.44rem; --text-display: 1.728rem; --text-section: 1.2rem; --text-title: 1rem; --text-lead: 1rem;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1); --ease-in: cubic-bezier(0.7, 0, 0.84, 0); --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-micro: 120ms; --dur-short: 220ms; --dur-long: 420ms;
+  --color-error: oklch(52% 0.19 27); --color-success: oklch(50% 0.12 150);
+  --container: 1440px; --gutter: 64px; --gap-columns: 32px; --section-gap-s: 120px; --section-gap: 144px; --section-gap-l: 176px;
+  --z-base: 1; --z-raised: 10; --z-dropdown: 100; --z-sticky: 200; --z-sticky-nav: 300; --z-modal: 400; --z-toast: 500; --z-tooltip: 600;
+  /* Caderno de estudos: papel quadriculado, caneta azul, marca-texto amarelo, caneta vermelha. */
+  --papel: #f4f7fb;
+  --quadricula: #e1e8f2;
+  --folha: #fcfdff;
+  --linha: #cdd7e4;
+  --texto: #1f2633;
+  --suave: #677086;        /* lápis */
+  --caneta: #1d3a8a;       /* azul: destaque, botões, semana e dia abertos */
+  --marca-texto: #ffe45c;  /* o que foi feito */
+  --marca-texto-borda: #d9b800;
+  --vermelho: #c3352b;     /* perdido, vencido */
+  --ok: #2f7a4a;
+  --folha-apagada: #f8fafd; /* dia que já passou */
+  --apagado: #a9b2c1;       /* dia de outro mês */
+  --texto-do-botao: #fcfdff;
+  --caneta-no-marca: #1d3a8a; /* número grifado de marca-texto */
+  --tinta-no-marca: #1f2633;  /* texto em cima do amarelo: sempre escuro, nos dois temas */
+  --fundo-janela: rgb(31 38 51 / 0.45);
+  --livre: #d3dbe7;  /* contorno do dia sem curso */
+  --trilho: #e1e8f2; /* fundo das barras de progresso */
+  --inicio-do-grifo: 45%;     /* o grifo cobre a metade de baixo do texto */
+  /* Cores dos cursos (semana.js → corDoCurso), validadas para daltonismo com a skill de dataviz. */
+  --curso-0: #257de0; --curso-1: #f47230; --curso-2: #00b894; --curso-3: #f2a600; --curso-4: #ee7fac; --curso-5: #008a17;
+  --color-paper: var(--papel); --color-paper-2: var(--folha); --color-paper-3: var(--quadricula);
+  --color-ink: var(--texto); --color-ink-2: var(--texto); --color-muted: var(--suave);
+  --color-rule: var(--linha);
+  --color-accent: var(--caneta); --color-accent-ink: var(--texto-do-botao); --color-focus: var(--caneta);
+  --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif; --font-body: var(--font-display); --font-outlier: var(--font-body);
+  --raio: 6px;
+  color-scheme: light;
+  --radius-card: 6px; --radius-pill: 999px; --rule-hair: 1px; --shadow-card: none;
+  --tracking-display: -0.02em;
+}
+
+/* Caderno à noite: papel azul-marinho, caneta azul-clara. O marca-texto continua amarelo. */
+:root[data-tema=escuro] {
+  --papel: #121823;
+  --quadricula: #1b2331;
+  --folha: #1a2130;
+  --linha: #2e3849;
+  --texto: #e4e9f1;
+  --suave: #98a2b5;
+  --caneta: #8fb0ff;
+  --vermelho: #ff7b72;
+  --ok: #6fd08c;
+  --folha-apagada: #161c28;
+  --apagado: #5d6678;
+  --texto-do-botao: #0f1420;
+  --caneta-no-marca: #1f2633;
+  --livre: #3a4559;
+  --trilho: #2e3849;
+  --inicio-do-grifo: 4%; /* no escuro, o texto escuro só aparece em cima do amarelo: grifo inteiro */
+  --curso-0: #338ced; --curso-1: #e76624; --curso-2: #00a888; --curso-3: #d28e05; --curso-4: #e24d8b; --curso-5: #0aac23;
+  color-scheme: dark;
+}

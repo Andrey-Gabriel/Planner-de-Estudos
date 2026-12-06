@@ -291,9 +291,10 @@ async function desenharEstatisticas() {
         ficha(String(maiorSequencia), maiorSequencia === 1 ? 'dia: a maior sequência' : 'dias: a maior sequência'));
 
     const mapa = el('div', undefined, 'mapa');
-    mapa.setAttribute('role', 'img');
-    desenharMapa(mapa, dias, 'Último ano');
-    const secaoMapa = el('section', undefined, 'historico');
+    mapa.setAttribute('role', 'group');
+    mapa.setAttribute('aria-label', 'O ano, uma coluna por semana');
+    desenharMapa(mapa, dias);
+    const secaoMapa = el('section', undefined, 'historico historico-ano');
     secaoMapa.append(el('h2', 'O ano'), mapa);
 
     // Dias cumpridos por dia da semana, em %; e o dia em que você mais perde.

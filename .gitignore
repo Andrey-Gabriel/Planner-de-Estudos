@@ -33,3 +33,6 @@ build/
 .vscode/
 
 .superpowers/
+
+### Hallmark (registros da skill de design) ###
+.hallmark/

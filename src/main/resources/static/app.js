@@ -260,17 +260,22 @@ function desenharPlacar() {
         return b;
     };
     const seguidos = estado.sequencia;
-    const blocos = [
+    const numeros = [
         bloco(String(seguidos), seguidos === 1 ? 'dia seguido estudando' : 'dias seguidos estudando',
             seguidos ? 'sequencia acesa' : 'sequencia'),
     ];
     if (deslocamento <= 0) { // semana futura ainda não tem dia cumprido
-        blocos.push(bloco(String(feitos), `de ${feitos + perdidos} ${feitos + perdidos === 1 ? 'dia cumprido' : 'dias cumpridos'} ${periodo}`, 'cumpridos'));
+        numeros.push(bloco(String(feitos), `de ${feitos + perdidos} ${feitos + perdidos === 1 ? 'dia cumprido' : 'dias cumpridos'} ${periodo}`, 'cumpridos'));
     }
+    document.getElementById('numeros').replaceChildren(...numeros);
+
+    const blocos = [];
     for (const c of cursos) {
         const b = bloco(String(c.feito), soFeito ? `${c.unidade} ${periodo}` : `de ${c.previsto} ${c.unidade} ${periodo}`, 'curso-placar');
         b.style.setProperty('--cor', corDoCurso(c.id));
-        b.prepend(el('span', c.nome, 'nome-placar'));
+        const nome = el('span', undefined, 'nome-placar');
+        nome.append(el('span', undefined, 'cor-curso'), c.nome);
+        b.prepend(nome);
         const curso = cursoPorId(c.id);
         const fim = curso && previsaoDoCurso(c.id, curso.total - curso.progresso);
         if (!soFeito && c.previsto > 0) {
@@ -393,30 +398,55 @@ function linhaDoTempo(metas, curso) {
 }
 
 // Mapa de estudo: uma coluna por semana (segunda em cima); `dias` precisa começar numa segunda.
+// Cada coluna é um botão que abre aquela semana; a semana que está na tela fica contornada.
 // Mais amarelo = mais estudo naquele dia, em relação ao maior dia daquele curso no período.
-function desenharMapa(mapa = document.getElementById('mapa'), dias = estado.historico, periodo = 'Últimas 13 semanas') {
+function desenharMapa(mapa = document.getElementById('mapa'), dias = estado.historico) {
     const maximo = {};
     for (const { hoje, feito } of dias) {
         if (hoje.curso) maximo[hoje.curso.id] = Math.max(maximo[hoje.curso.id] ?? 0, feito);
     }
-    mapa.replaceChildren(...dias.map(({ data, hoje, feito, situacao }) => {
-        const celula = el('span', undefined, 'celula');
-        const curso = hoje.curso;
-        if (!curso) {
-            celula.classList.add('livre');
-            celula.title = `${formatarData(data, false)}: livre`;
-            return celula;
-        }
-        celula.dataset.nivel = nivelDoDia(feito, maximo[curso.id]);
-        if (situacao) celula.classList.add(situacao);
-        const unidade = (curso.unidade || 'itens').toLowerCase();
-        celula.title = `${formatarData(data, false)}: ` + (feito ? `${feito} ${unidade} de ${curso.nome}`
-            : situacao === 'folga' ? `folga (${curso.nome})` : situacao === 'perdido' ? `perdido (${curso.nome})` : curso.nome);
-        return celula;
+    const naTela = location.hash.startsWith('#semana') || !location.hash ? new Set(estado.dias.map(d => d.data)) : new Set();
+    const semanas = [];
+    for (let i = 0; i < dias.length; i += 7) semanas.push(dias.slice(i, i + 7));
+    mapa.replaceChildren(...semanas.map(semana => {
+        const coluna = el('button', undefined, 'semana-mapa');
+        coluna.type = 'button';
+        const feitos = semana.filter(d => d.situacao === 'feito').length;
+        const perdidos = semana.filter(d => d.situacao === 'perdido').length;
+        coluna.setAttribute('aria-label', `Semana de ${formatarData(semana[0].data, false)}: `
+            + `${feitos} ${feitos === 1 ? 'dia' : 'dias'} de estudo, ${perdidos} ${perdidos === 1 ? 'perdido' : 'perdidos'}`);
+        if (semana.some(d => naTela.has(d.data))) coluna.setAttribute('aria-current', 'true');
+        coluna.onclick = () => abrirSemanaDe(semana[0].data);
+        coluna.append(...semana.map(d => celulaDoMapa(d, maximo)));
+        return coluna;
     }));
-    const feitos = dias.filter(d => d.situacao === 'feito').length;
-    const perdidos = dias.filter(d => d.situacao === 'perdido').length;
-    mapa.setAttribute('aria-label', `${periodo}: ${feitos} dias de estudo e ${perdidos} perdidos.`);
+}
+
+function celulaDoMapa({ data, hoje, feito, situacao }, maximo) {
+    const celula = el('span', undefined, 'celula');
+    const curso = hoje.curso;
+    if (!curso) {
+        celula.classList.add('livre');
+        celula.title = `${formatarData(data, false)}: livre`;
+        return celula;
+    }
+    celula.dataset.nivel = nivelDoDia(feito, maximo[curso.id]);
+    if (situacao) celula.classList.add(situacao);
+    const unidade = (curso.unidade || 'itens').toLowerCase();
+    celula.title = `${formatarData(data, false)}: ` + (feito ? `${feito} ${unidade} de ${curso.nome}`
+        : situacao === 'folga' ? `folga (${curso.nome})` : situacao === 'perdido' ? `perdido (${curso.nome})` : curso.nome);
+    return celula;
+}
+
+// Abre na aba Semana a semana que começa na segunda `segundaIso`.
+function abrirSemanaDe(segundaIso) {
+    const atual = inicioDaSemana(new Date());
+    const [a, m, d] = segundaIso.split('-').map(Number);
+    const semanas = Math.round((new Date(a, m - 1, d) - atual) / (7 * 24 * 60 * 60 * 1000)); // round: horário de verão
+    visao = 'semana';
+    localStorage.setItem('visao', 'semana');
+    if (location.hash !== '#semana') location.hash = '#semana';
+    irParaSemana(semanas);
 }
 
 function cartaoDeMeta(meta, curso, unidade) {
