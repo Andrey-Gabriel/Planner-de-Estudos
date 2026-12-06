@@ -58,10 +58,18 @@ assert.deepEqual(resumoDaSemana([
     { curso: java, feito: 0, ritmo: null, situacao: null },   // sem meta: previsto 0
     { curso: null, feito: 0, ritmo: null, situacao: null },   // dia livre
 ]), {
-    cursos: [{ nome: 'CNH', unidade: 'módulos', feito: 0, previsto: 6 }, { nome: 'Java', unidade: 'aulas', feito: 12, previsto: 10 }],
+    cursos: [{ id: 2, nome: 'CNH', unidade: 'módulos', feito: 0, previsto: 6 }, { id: 1, nome: 'Java', unidade: 'aulas', feito: 12, previsto: 10 }],
     feitos: 1, perdidos: 1,
 });
 assert.deepEqual(resumoDaSemana([{ curso: java, feito: 0, ritmo: 0, situacao: null }]), { cursos: [], feitos: 0, perdidos: 0 });
 assert.equal(PALETA.length, 6);
 assert.ok(!PALETA.includes('#4c5fd5'), 'paleta nova (sem o azul antigo)');
 console.log('resumoDaSemana OK');
+
+// sequencia(situações do mais antigo ao mais novo)
+const { sequencia } = require('../../main/resources/static/semana.js');
+assert.equal(sequencia(['feito', null, 'feito', 'feito']), 3);           // dia livre no meio não quebra
+assert.equal(sequencia(['feito', 'perdido', 'feito', null]), 1);         // hoje sem estudo não quebra; o perdido sim
+assert.equal(sequencia(['perdido']), 0);
+assert.equal(sequencia([]), 0);
+console.log('sequencia OK');

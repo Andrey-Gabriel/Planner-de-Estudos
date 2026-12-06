@@ -20,7 +20,6 @@
                 </nav>
             </div>
             <p id="titulo-semana" class="suave"></p>
-            <p id="resumo-semana" class="resumo" hidden></p>
         </div>
         <div class="acoes-topo">
             <div class="visao" role="group" aria-label="Visão do calendário">
@@ -30,6 +29,8 @@
             <button id="abrir-cadastro" class="primario">+ Cadastrar</button>
         </div>
     </header>
+
+    <section id="placar" class="placar" aria-label="Placar"></section>
 
     <p id="mensagem" class="erro" role="alert" hidden></p>
 
@@ -121,6 +122,14 @@
             <button type="button" id="concluir-cadastro" class="secundario">Concluir</button>
         </div>
     </section>
+</dialog>
+
+<dialog id="confirmar" class="confirmar" aria-labelledby="texto-confirmar">
+    <p id="texto-confirmar"></p>
+    <form method="dialog" class="botoes">
+        <button value="sim" class="perigo">Excluir</button>
+        <button value="nao" id="nao-confirmar" class="secundario">Cancelar</button>
+    </form>
 </dialog>
 
 <script src="semana.js"></script>

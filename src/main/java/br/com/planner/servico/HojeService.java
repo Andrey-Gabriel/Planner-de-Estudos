@@ -5,12 +5,14 @@ import br.com.planner.dominio.Meta;
 import br.com.planner.dominio.RitmoCalculator;
 import br.com.planner.repositorio.CursoRepository;
 import br.com.planner.repositorio.MetaRepository;
+import br.com.planner.repositorio.Registro;
 import br.com.planner.repositorio.RegistroRepository;
 import br.com.planner.repositorio.RodizioRepository;
 import org.springframework.stereotype.Service;
 
 import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
@@ -61,5 +63,26 @@ public class HojeService {
         int ritmo = RitmoCalculator.ritmoPorSessao(
                 feitoAntes, meta.getValorAlvo(), dias, data, meta.getDataLimite());
         return new HojeDto(false, curso, meta, ritmo);
+    }
+
+    // Limite de dias por pedido: cada dia faz algumas consultas, e um período enorme travaria o servidor.
+    static final int MAXIMO_DE_DIAS = 400;
+
+    // O calendário de `de` até `ate` (incluídos), numa resposta só.
+    // shortcut: chama hoje() dia a dia (umas 5 consultas por dia); se ficar lento, buscar rodízio e metas uma vez só.
+    public CalendarioDto calendario(LocalDate de, LocalDate ate) {
+        if (ate.isBefore(de) || ChronoUnit.DAYS.between(de, ate) >= MAXIMO_DE_DIAS) {
+            throw new IllegalArgumentException("Período inválido: 'de' deve vir antes de 'ate', com no máximo "
+                    + MAXIMO_DE_DIAS + " dias.");
+        }
+        List<Registro> doPeriodo = registros.doPeriodo(de, ate);
+        List<CalendarioDto.Dia> dias = de.datesUntil(ate.plusDays(1)).map(data -> {
+            HojeDto dia = hoje(data);
+            int feito = dia.curso() == null ? 0 : doPeriodo.stream()
+                    .filter(r -> r.cursoId() == dia.curso().getId() && r.data().equals(data))
+                    .mapToInt(Registro::quantidade).sum();
+            return new CalendarioDto.Dia(data, dia, feito);
+        }).toList();
+        return new CalendarioDto(dias, registros.inicioPorCurso());
     }
 }

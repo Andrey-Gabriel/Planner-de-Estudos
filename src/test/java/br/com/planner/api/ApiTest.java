@@ -245,12 +245,14 @@ class ApiTest {
         mvc.perform(put("/api/cursos/" + id + "/progresso").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"progresso\": 10, \"data\": \"2026-12-08\"}"))
                 .andExpect(status().isNoContent());
-        mvc.perform(get("/api/registros?de=2026-12-07&ate=2026-12-13"))
+        poeNoRodizio(2, id); // terça, para o calendário mostrar o feito do curso no dia 08
+        mvc.perform(get("/api/calendario?de=2026-12-07&ate=2026-12-13"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.registros.length()").value(1))
-                .andExpect(jsonPath("$.registros[0].cursoId").value(id))
-                .andExpect(jsonPath("$.registros[0].data").value("2026-12-08"))
-                .andExpect(jsonPath("$.registros[0].quantidade").value(10))
+                .andExpect(jsonPath("$.dias.length()").value(7))
+                .andExpect(jsonPath("$.dias[1].data").value("2026-12-08"))
+                .andExpect(jsonPath("$.dias[1].hoje.curso.id").value(id))
+                .andExpect(jsonPath("$.dias[1].feito").value(10))
+                .andExpect(jsonPath("$.dias[0].feito").value(0))
                 .andExpect(jsonPath("$.inicio." + id).value("2026-12-08"));
     }
 
@@ -260,8 +262,24 @@ class ApiTest {
         mvc.perform(put("/api/cursos/" + id + "/progresso").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"progresso\": 401, \"data\": \"2026-12-08\"}"))
                 .andExpect(status().isBadRequest());
-        mvc.perform(get("/api/registros?de=2026-12-07&ate=2026-12-13"))
-                .andExpect(jsonPath("$.registros.length()").value(0));
+        mvc.perform(get("/api/calendario?de=2026-12-07&ate=2026-12-13"))
+                .andExpect(jsonPath("$.inicio." + id).doesNotExist());
+    }
+
+    // Põe o curso num dia do rodízio (1 = segunda ... 7 = domingo).
+    void poeNoRodizio(int dia, long cursoId) throws Exception {
+        mvc.perform(put("/api/rodizio/" + dia).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"cursoId\": " + cursoId + "}"))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void calendarioRecusaPeriodoInvalido() throws Exception {
+        mvc.perform(get("/api/calendario?de=2026-12-13&ate=2026-12-07"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.erro").exists());
+        mvc.perform(get("/api/calendario?de=2026-01-01&ate=2027-12-31"))
+                .andExpect(status().isBadRequest());
     }
 
     @Test

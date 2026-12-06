@@ -61,6 +61,16 @@ function situacaoDoDia(dataIso, hojeIso, cursoId, quantidade, inicioIso) {
     return null;
 }
 
+// Dias seguidos estudando, contando de trás para frente a partir do último dia da lista (hoje).
+// 'feito' soma e 'perdido' interrompe; dias livres, sem meta ou hoje ainda sem estudo (o dia não acabou) só passam.
+function sequencia(situacoes) {
+    let dias = 0;
+    for (let i = situacoes.length - 1; i >= 0 && situacoes[i] !== 'perdido'; i--) {
+        if (situacoes[i] === 'feito') dias++;
+    }
+    return dias;
+}
+
 // Resumo da semana: por curso, quanto foi feito e quanto o ritmo previa; e quantos dias feitos e perdidos.
 // Os cursos aparecem na ordem do primeiro dia deles na semana; curso sem nada feito nem previsto fica de fora.
 function resumoDaSemana(dias) {
@@ -69,7 +79,7 @@ function resumoDaSemana(dias) {
     for (const { curso, feito, ritmo, situacao } of dias) {
         if (!curso) continue;
         if (!porCurso.has(curso.id)) {
-            porCurso.set(curso.id, { nome: curso.nome, unidade: (curso.unidade || 'itens').toLowerCase(), feito: 0, previsto: 0 });
+            porCurso.set(curso.id, { id: curso.id, nome: curso.nome, unidade: (curso.unidade || 'itens').toLowerCase(), feito: 0, previsto: 0 });
         }
         const c = porCurso.get(curso.id);
         c.feito += Math.max(0, feito);
@@ -81,5 +91,5 @@ function resumoDaSemana(dias) {
 }
 
 if (typeof module !== 'undefined') {
-    module.exports = { paraIso, inicioDaSemana, diasDaSemana, diasDoMes, percentualMeta, diasAte, corDoCurso, situacaoDoDia, resumoDaSemana, PALETA };
+    module.exports = { paraIso, inicioDaSemana, diasDaSemana, diasDoMes, percentualMeta, diasAte, corDoCurso, situacaoDoDia, sequencia, resumoDaSemana, PALETA };
 }

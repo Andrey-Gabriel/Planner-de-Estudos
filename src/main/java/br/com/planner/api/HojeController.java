@@ -1,5 +1,6 @@
 package br.com.planner.api;
 
+import br.com.planner.servico.CalendarioDto;
 import br.com.planner.servico.HojeDto;
 import br.com.planner.servico.HojeService;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -21,5 +22,11 @@ public class HojeController {
     @GetMapping("/api/hoje")
     public HojeDto hoje(@RequestParam(required = false) LocalDate data) {
         return hoje.hoje(data != null ? data : LocalDate.now());
+    }
+
+    // GET /api/calendario?de=2026-11-30&ate=2027-01-03: todos os dias da tela numa chamada só.
+    @GetMapping("/api/calendario")
+    public CalendarioDto calendario(@RequestParam LocalDate de, @RequestParam LocalDate ate) {
+        return hoje.calendario(de, ate);
     }
 }

@@ -44,8 +44,6 @@ h3 { margin: 24px 0 8px; font-size: 1.05rem; font-weight: 700; }
 
 .topo { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 20px; }
 .topo p { margin: 0; }
-.resumo { margin-top: 4px !important; }
-.resumo strong { font-weight: 700; }
 .alcancada { color: var(--ok); font-weight: 700; }
 .suave { color: var(--suave); }
 .vencida { color: var(--vermelho); font-weight: 600; }
@@ -58,6 +56,33 @@ h3 { margin: 24px 0 8px; font-size: 1.05rem; font-weight: 700; }
     padding: 10px 14px;
     color: var(--vermelho);
 }
+
+/* ---------- Placar: uma folha com os números da semana ou do mês ---------- */
+
+.placar {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    background: var(--folha);
+    border: 1px solid var(--linha);
+    border-radius: 8px;
+    margin-bottom: 20px;
+}
+.bloco-placar { display: flex; flex-direction: column; gap: 2px; padding: 16px 20px; border-left: 1px solid var(--quadricula); }
+.bloco-placar:first-child { border-left: none; }
+.numero-placar { font-size: 3rem; font-weight: 800; line-height: 1; letter-spacing: -0.04em; color: var(--caneta); }
+.texto-placar { color: var(--suave); font-size: 0.95rem; line-height: 1.3; }
+/* Sequência acesa: o número grifado de marca-texto. */
+.sequencia.acesa .numero-placar {
+    align-self: flex-start;
+    background: linear-gradient(transparent 50%, var(--marca-texto) 50%, var(--marca-texto) 90%, transparent 90%);
+    padding: 0 6px; margin-left: -6px;
+}
+.sequencia:not(.acesa) .numero-placar { color: var(--suave); }
+.curso-placar .numero-placar { color: var(--texto); }
+.nome-placar { font-weight: 700; font-size: 0.95rem; margin-bottom: 4px; border-left: 4px solid var(--cor); padding-left: 8px; }
+.curso-placar progress { margin: 10px 0 0; }
+.curso-placar progress::-webkit-progress-value { background: var(--cor); }
+.curso-placar progress::-moz-progress-bar { background: var(--cor); }
 
 /* ---------- Avisos: anotação de caneta vermelha na margem ---------- */
 
@@ -130,6 +155,7 @@ h3 { margin: 24px 0 8px; font-size: 1.05rem; font-weight: 700; }
     padding: 0 3px; margin-left: -3px;
 }
 .dia .perdido { font-size: 0.9rem; color: var(--vermelho); font-weight: 600; }
+.dia .sem-meta { font-size: 0.85rem; color: var(--suave); font-style: italic; }
 .dia.livre { background: transparent; border-style: dashed; border-top-style: solid; color: var(--suave); }
 .dia.passado { background: #f9fbfd; color: var(--suave); }
 
@@ -288,6 +314,11 @@ label.linha { display: flex; align-items: center; gap: 8px; }
 .dias label:has(input:checked) { border-color: var(--cor, var(--caneta)); box-shadow: inset 4px 0 0 var(--cor, var(--caneta)); }
 .dias .dono { color: var(--suave); font-size: 0.85rem; }
 
+/* Janela de confirmação: pequena, por cima da de cadastro. */
+dialog.confirmar { width: min(420px, 100% - 32px); }
+dialog.confirmar p { margin: 0 0 18px; font-size: 1.05rem; }
+dialog.confirmar form { display: flex; margin: 0; padding: 0; background: none; border: none; }
+
 .sucesso { color: var(--ok); font-weight: 600; margin: 10px 0 0; }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -297,6 +328,11 @@ label.linha { display: flex; align-items: center; gap: 8px; }
 /* Tela estreita: a semana vira lista. */
 @media (max-width: 760px) {
     h1 { font-size: 1.6rem; }
+    .placar { grid-template-columns: 1fr 1fr; }
+    .bloco-placar { padding: 12px 14px; border-left: none; border-top: 1px solid var(--quadricula); }
+    .bloco-placar:nth-child(-n+2) { border-top: none; }
+    .curso-placar { grid-column: 1 / -1; }
+    .numero-placar { font-size: 2.2rem; }
     #semana { grid-template-columns: 1fr !important; }
     .dia { min-height: 0; flex-direction: row; flex-wrap: wrap; align-items: baseline; column-gap: 10px; }
     .dia .curso-dia, .dia .numero { margin-top: 0; }

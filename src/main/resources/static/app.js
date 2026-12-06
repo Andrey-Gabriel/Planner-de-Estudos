@@ -12,7 +12,7 @@ const formMeta = document.getElementById('form-meta');
 let selecionado = null; // data "AAAA-MM-DD" do dia aberto
 let deslocamento = 0; // semanas a partir da atual: -1 = semana passada, 1 = próxima
 let visao = localStorage.getItem('visao') === 'mes' ? 'mes' : 'semana'; // 'mes' mostra o mês atual inteiro, sem setas
-let estado = { cursos: [], rodizio: {}, dias: [], hojeIso: '' }; // última leitura da API
+let estado = { cursos: [], rodizio: {}, dias: [], hojeIso: '', sequencia: 0 }; // última leitura da API
 
 // ---------- Utilitários ----------
 
@@ -39,6 +39,17 @@ function mostrarErro(erro) {
         caixa.hidden = !aqui;
         if (aqui) caixa.scrollIntoView({ block: 'nearest' }); // com a janela rolada, o topo pode estar fora de vista
     }
+}
+
+// Pergunta antes de excluir, numa janela da própria tela (no lugar do confirm() do navegador).
+// Os botões ficam num <form method="dialog">: o clicado vira o returnValue; Esc devolve ''. Resolve true se confirmou.
+function confirmar(texto) {
+    const janela = document.getElementById('confirmar');
+    document.getElementById('texto-confirmar').textContent = texto;
+    janela.returnValue = '';
+    janela.showModal();
+    document.getElementById('nao-confirmar').focus(); // o padrão seguro: Enter cancela
+    return new Promise(resolve => janela.addEventListener('close', () => resolve(janela.returnValue === 'sim'), { once: true }));
 }
 
 // Cria um elemento com texto e classe, para montar a tela sem innerHTML.
@@ -115,7 +126,7 @@ function desenharSemana() {
     document.getElementById('titulo-semana').textContent = mes
         ? new Date().toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })
         : `${formatarData(dias[0].data, false)} – ${formatarData(dias[6].data, false)}`;
-    desenharResumo();
+    desenharPlacar();
 
     const grade = document.getElementById('semana');
     grade.classList.toggle('mes', mes);
@@ -155,7 +166,9 @@ function desenharSemana() {
             } else if (situacao === 'perdido') {
                 b.append(el('span', '✗ perdido', 'perdido'));
             }
-            if (aberto && mostraRitmo) {
+            if (!passado && !hoje.meta) {
+                b.append(el('span', 'sem meta', 'sem-meta'));
+            } else if (aberto && mostraRitmo) {
                 // Ex.: "8 aulas" em destaque e, embaixo, de qual meta é: "meta de 12/12".
                 const numero = el('span', undefined, 'numero');
                 if (hoje.ritmoPorSessao > 0) {
@@ -195,28 +208,52 @@ function desenharCelulaDoMes(b, data, i, hoje, feito, situacao, passado) {
     if (situacao === 'perdido') b.append(el('span', '✗ perdido', 'perdido'));
     // Só nesta semana: mais adiante o ritmo é calculado como se nada fosse feito até lá e só cresce.
     const nestaSemana = diasAte(data, paraIso(inicioDaSemana(new Date()))) < 7;
-    if (!passado && nestaSemana && situacao !== 'feito' && hoje.meta && hoje.ritmoPorSessao > 0) {
+    if (!passado && nestaSemana && !hoje.diaLivre && !hoje.meta) {
+        b.append(el('span', 'sem meta', 'sem-meta'));
+    } else if (!passado && nestaSemana && situacao !== 'feito' && hoje.meta && hoje.ritmoPorSessao > 0) {
         b.append(el('span', `${hoje.ritmoPorSessao} ${(hoje.curso.unidade || 'itens').toLowerCase()}`, 'ritmo-dia'));
     }
 }
 
-// "Esta semana: Java 12 de 30 aulas · CNH 0 de 9 módulos · 1 dia feito · 1 perdido"
-function desenharResumo() {
+// Placar do topo: dias seguidos, dias cumpridos no período e quanto foi feito de cada curso.
+function desenharPlacar() {
     const mes = visao === 'mes';
     // No mês, os dias dos meses vizinhos (nas pontas da grade) ficam fora da conta.
     const dias = mes ? estado.dias.filter(d => d.data.slice(0, 7) === estado.hojeIso.slice(0, 7)) : estado.dias;
     const { cursos, feitos, perdidos } = resumoDaSemana(dias.map(d => ({
         curso: d.hoje.curso, feito: d.feito, ritmo: d.hoje.ritmoPorSessao, situacao: d.situacao,
     })));
-    const area = document.getElementById('resumo-semana');
-    area.hidden = !cursos.length && !feitos && !perdidos;
     // Numa semana já passada, o previsto (calculado com o progresso de agora) não faz sentido: só o feito.
     // No mês também não: o previsto dos dias futuros supõe que nada será feito até lá.
-    const passada = deslocamento < 0 || mes;
-    const partes = cursos.map(c => passada ? `${c.nome} ${c.feito} ${c.unidade}` : `${c.nome} ${c.feito} de ${c.previsto} ${c.unidade}`);
-    if (feitos) partes.push(`${feitos} ${feitos === 1 ? 'dia feito' : 'dias feitos'}`);
-    if (perdidos) partes.push(`${perdidos} ${perdidos === 1 ? 'perdido' : 'perdidos'}`);
-    area.replaceChildren(el('strong', mes ? 'Este mês: ' : deslocamento === 0 ? 'Esta semana: ' : 'Na semana: '), partes.join(' · '));
+    const soFeito = deslocamento < 0 || mes;
+    const periodo = mes ? 'neste mês' : deslocamento === 0 ? 'nesta semana' : 'na semana';
+
+    const bloco = (numero, texto, classe) => {
+        const b = el('div', undefined, `bloco-placar ${classe}`);
+        b.append(el('strong', numero, 'numero-placar'), el('span', texto, 'texto-placar'));
+        return b;
+    };
+    const seguidos = estado.sequencia;
+    const blocos = [
+        bloco(String(seguidos), seguidos === 1 ? 'dia seguido estudando' : 'dias seguidos estudando',
+            seguidos ? 'sequencia acesa' : 'sequencia'),
+    ];
+    if (deslocamento <= 0) { // semana futura ainda não tem dia cumprido
+        blocos.push(bloco(String(feitos), `de ${feitos + perdidos} ${feitos + perdidos === 1 ? 'dia cumprido' : 'dias cumpridos'} ${periodo}`, 'cumpridos'));
+    }
+    for (const c of cursos) {
+        const b = bloco(String(c.feito), soFeito ? `${c.unidade} ${periodo}` : `de ${c.previsto} ${c.unidade} ${periodo}`, 'curso-placar');
+        b.style.setProperty('--cor', corDoCurso(c.id));
+        b.prepend(el('span', c.nome, 'nome-placar'));
+        if (!soFeito && c.previsto > 0) {
+            const barra = el('progress');
+            Object.assign(barra, { max: c.previsto, value: Math.min(c.feito, c.previsto) });
+            barra.setAttribute('aria-label', `${c.nome}: ${c.feito} de ${c.previsto} ${c.unidade}`);
+            b.append(barra);
+        }
+        blocos.push(b);
+    }
+    document.getElementById('placar').replaceChildren(...blocos);
 }
 
 // ---------- Metas do dia selecionado ----------
@@ -224,7 +261,7 @@ function desenharResumo() {
 async function desenharDetalhe() {
     const area = document.getElementById('detalhe');
     const i = estado.dias.findIndex(d => d.data === selecionado);
-    const { hoje } = estado.dias[i];
+    const { hoje, feito } = estado.dias[i];
     const ehHoje = selecionado === estado.hojeIso;
 
     if (hoje.diaLivre) {
@@ -253,16 +290,20 @@ async function desenharDetalhe() {
         area.append(vazio);
     }
 
-    // Só hoje dá para registrar o progresso.
-    if (ehHoje) {
+    // Hoje ou dia passado: quanto foi estudado nesse dia. Dia futuro ainda não tem o que registrar.
+    if (selecionado <= estado.hojeIso) {
         const linha = el('div', undefined, 'progresso-hoje');
-        const rotulo = el('label', 'Progresso hoje');
+        const quando = ehHoje ? 'Hoje eu fiz' : `Em ${DIAS[i % 7].toLowerCase()}, ${formatarData(selecionado, false)}, eu fiz`;
+        const rotulo = el('label', quando);
         rotulo.className = 'linha';
         const campo = el('input');
-        Object.assign(campo, { type: 'number', min: 0, max: curso.total, value: curso.progresso });
-        rotulo.append(campo);
-        linha.append(rotulo, botao('Salvar', 'primario',
-            () => acao(() => api('PUT', `/api/cursos/${curso.id}/progresso`, { progresso: Number(campo.value), data: paraIso(new Date()) }))));
+        Object.assign(campo, { type: 'number', min: 0, value: feito });
+        rotulo.append(campo, el('span', unidade.toLowerCase()));
+        // A API guarda o progresso total do curso e soma a diferença no registro do dia escolhido.
+        const salvar = () => acao(() => api('PUT', `/api/cursos/${curso.id}/progresso`,
+            { progresso: curso.progresso + Number(campo.value) - feito, data: selecionado }));
+        campo.onkeydown = e => { if (e.key === 'Enter') salvar(); };
+        linha.append(rotulo, botao('Salvar', 'primario', salvar));
         area.append(linha);
     }
 }
@@ -491,21 +532,24 @@ async function recarregar() {
         : diasDaSemana(new Date(atual.getFullYear(), atual.getMonth(), atual.getDate() + 7 * deslocamento));
     if (!datas.includes(selecionado)) selecionado = datas.includes(hojeIso) ? hojeIso : datas[0];
 
-    const [cursos, rodizio, avisos, { registros, inicio }, ...respostas] = await Promise.all([
+    // shortcut: a sequência só olha 60 dias para trás; se passar disso, buscar um período maior.
+    const antes = paraIso(new Date(agora.getFullYear(), agora.getMonth(), agora.getDate() - 60));
+    const [cursos, rodizio, avisos, calendario, historico] = await Promise.all([
         api('GET', '/api/cursos'), api('GET', '/api/rodizio'), api('GET', `/api/avisos?data=${hojeIso}`),
-        api('GET', `/api/registros?de=${datas[0]}&ate=${datas.at(-1)}`),
-        ...datas.map(d => api('GET', `/api/hoje?data=${d}`)),
+        api('GET', `/api/calendario?de=${datas[0]}&ate=${datas.at(-1)}`),
+        api('GET', `/api/calendario?de=${antes}&ate=${hojeIso}`),
     ]);
     if (minha !== leitura) return; // trocaram de semana ou de visão enquanto esta leitura chegava
+
+    const comSituacao = ({ dias, inicio }) => dias.map(({ data, hoje, feito }) => {
+        const cursoId = hoje.curso?.id ?? null;
+        const situacao = situacaoDoDia(data, hojeIso, cursoId, feito, inicio[cursoId]);
+        // Curso sem meta aberta (terminado): não há o que perder.
+        return { data, hoje, feito, situacao: situacao === 'perdido' && !hoje.meta ? null : situacao };
+    });
     estado = {
-        cursos, rodizio, hojeIso, dias: datas.map((data, i) => {
-            const hoje = respostas[i];
-            const cursoId = hoje.curso?.id ?? null;
-            const feito = registros.find(r => r.cursoId === cursoId && r.data === data)?.quantidade ?? 0;
-            const situacao = situacaoDoDia(data, hojeIso, cursoId, feito, inicio[cursoId]);
-            // Curso sem meta aberta (terminado): não há o que perder.
-            return { data, hoje, feito, situacao: situacao === 'perdido' && !hoje.meta ? null : situacao };
-        }),
+        cursos, rodizio, hojeIso, dias: comSituacao(calendario),
+        sequencia: sequencia(comSituacao(historico).map(d => d.situacao)),
     };
     document.getElementById('semana-atual').disabled = deslocamento === 0;
     document.querySelector('.navegacao').hidden = visao === 'mes';
@@ -635,7 +679,7 @@ formCurso.querySelector('[data-papel=excluir]').onclick = async () => {
             .map(([dia]) => DIAS[dia - 1].toLowerCase());
         const partes = [`todas as metas dele (${metas.length} aberta(s))`];
         if (diasNoRodizio.length) partes.push(`o tira do rodízio (${diasNoRodizio.join(', ')})`);
-        if (!confirm(`Excluir "${curso.nome}" também apaga ${partes.join(' e ')}. Continuar?`)) return;
+        if (!await confirmar(`Excluir "${curso.nome}" também apaga ${partes.join(' e ')}.`)) return;
     } catch (e) {
         mostrarErro(e);
         return;
@@ -645,7 +689,7 @@ formCurso.querySelector('[data-papel=excluir]').onclick = async () => {
 
 formMeta.querySelector('[data-papel=excluir]').onclick = async () => {
     const id = formMeta.dataset.id;
-    if (!confirm(`Excluir a meta "${formMeta.descricao.value || 'sem descrição'}"?`)) return;
+    if (!await confirmar(`Excluir a meta "${formMeta.descricao.value || 'sem descrição'}"?`)) return;
     if (await acao(() => api('DELETE', `/api/metas/${id}`))) cadastro.close();
 };
 
