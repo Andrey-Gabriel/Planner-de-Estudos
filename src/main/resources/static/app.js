@@ -125,7 +125,7 @@ function desenharAvisos(avisos) {
             const ritmo = proximo ? ` O ritmo foi recalculado: ${proximo.hoje.ritmoPorSessao} ${(curso.unidade || 'itens').toLowerCase()} por sessão.` : '';
             return el('li', `Você perdeu ${nomeDia} (${curso.nome}).${ritmo}`, 'vencida');
         }));
-        area.append(el('strong', '✗ Dias perdidos'), lista);
+        area.append(el('strong', 'Dias perdidos'), lista);
     }
 
     if (avisos.length) {
@@ -135,7 +135,7 @@ function desenharAvisos(avisos) {
             return el('li', `${m.descricao || 'Meta sem descrição'} (${cursoPorId(m.cursoId)?.nome ?? ''}): ${textoPrazo(dias)}`,
                 dias < 0 ? 'vencida' : undefined);
         }));
-        area.append(el('strong', '⚠ Prazos próximos'), lista);
+        area.append(el('strong', 'Prazos próximos'), lista);
     }
     area.hidden = !area.hasChildNodes();
 }
@@ -187,7 +187,7 @@ function desenharSemana() {
                 const meta = ehHoje && hoje.ritmoPorSessao > 0 ? ` de ${hoje.ritmoPorSessao}` : '';
                 b.append(el('span', ehHoje ? `✓ feito: ${feito}${meta} ${unidade}` : `✓ ${feito} ${unidade}`, 'feito'));
             } else if (situacao === 'perdido') {
-                b.append(el('span', '✗ perdido', 'perdido'));
+                b.append(el('span', 'perdido', 'perdido'));
             } else if (situacao === 'folga') {
                 b.append(el('span', 'folga', 'folga-dia'));
             }
@@ -230,7 +230,7 @@ function desenharCelulaDoMes(b, data, i, hoje, feito, situacao, passado) {
     b.setAttribute('aria-label', `${DIAS[i % 7]}, ${formatarData(data, false)}: ${curso}`);
     b.append(el('span', String(Number(data.slice(8))), 'num-dia'), el('span', curso, 'curso-dia'));
     if (situacao === 'feito') b.append(el('span', `✓ ${feito}`, 'feito'));
-    if (situacao === 'perdido') b.append(el('span', '✗ perdido', 'perdido'));
+    if (situacao === 'perdido') b.append(el('span', 'perdido', 'perdido'));
     if (situacao === 'folga') b.append(el('span', 'folga', 'folga-dia'));
     // Só nesta semana: mais adiante o ritmo é calculado como se nada fosse feito até lá e só cresce.
     const nestaSemana = diasAte(data, paraIso(inicioDaSemana(new Date()))) < 7;
@@ -316,7 +316,7 @@ async function desenharDetalhe() {
         botao(folga ? 'Desmarcar folga' : 'Marcar folga', 'secundario pequeno',
             () => acao(() => api(folga ? 'DELETE' : 'PUT', `/api/folgas/${selecionado}`)),
             `${folga ? 'Desmarcar' : 'Marcar'} ${formatarData(selecionado, false)} como folga`),
-        botao('✎ editar curso', 'icone', () => editarCurso(curso), `Editar o curso ${curso.nome}`));
+        botao('Editar curso', 'secundario pequeno', () => editarCurso(curso), `Editar o curso ${curso.nome}`));
     cabecalho.append(el('h2', `Metas de ${curso.nome}`), acoes);
 
     const cartoes = el('div', undefined, 'cartoes');
@@ -399,13 +399,13 @@ function linhaDoTempo(metas, curso) {
 
 // Mapa de estudo: uma coluna por semana (segunda em cima); `dias` precisa começar numa segunda.
 // Cada coluna é um botão que abre aquela semana; a semana que está na tela fica contornada.
-// Mais amarelo = mais estudo naquele dia, em relação ao maior dia daquele curso no período.
+// Mais quente = mais estudo naquele dia, em relação ao maior dia daquele curso no período.
 function desenharMapa(mapa = document.getElementById('mapa'), dias = estado.historico) {
     const maximo = {};
     for (const { hoje, feito } of dias) {
         if (hoje.curso) maximo[hoje.curso.id] = Math.max(maximo[hoje.curso.id] ?? 0, feito);
     }
-    const naTela = location.hash.startsWith('#semana') || !location.hash ? new Set(estado.dias.map(d => d.data)) : new Set();
+    const naTela = location.hash.startsWith('#semana') ? new Set(estado.dias.map(d => d.data)) : new Set();
     const semanas = [];
     for (let i = 0; i < dias.length; i += 7) semanas.push(dias.slice(i, i + 7));
     mapa.replaceChildren(...semanas.map(semana => {
@@ -459,7 +459,7 @@ function cartaoDeMeta(meta, curso, unidade) {
     const topo = el('div', undefined, 'linha-topo');
     const direita = el('span');
     direita.append(el('span', textoPrazo(dias), dias < 0 ? 'vencida' : 'suave'),
-        botao('✎', 'icone', () => editarMeta(meta), `Editar a meta ${titulo}`));
+        botao('Editar', 'secundario pequeno', () => editarMeta(meta), `Editar a meta ${titulo}`));
     topo.append(el('span', titulo, 'titulo'), direita);
 
     const barra = el('progress');
@@ -476,9 +476,9 @@ function cartaoDeMeta(meta, curso, unidade) {
                 if (await concluir()) novaMeta(curso.id);
             }, `Concluir a meta ${titulo} e criar a próxima`),
             botao('Concluir', 'secundario pequeno', concluir, `Concluir a meta ${titulo}`));
-        base.append(el('span', `🎉 Meta alcançada · ${curso.progresso} de ${meta.valorAlvo} ${unidade}`, 'alcancada'), botoes);
+        base.append(el('span', `Meta alcançada: ${curso.progresso} de ${meta.valorAlvo} ${unidade}`, 'alcancada'), botoes);
     } else {
-        base.append(el('span', `${curso.progresso} de ${meta.valorAlvo} ${unidade} · até ${formatarData(meta.dataLimite, false)}`),
+        base.append(el('span', `${curso.progresso} de ${meta.valorAlvo} ${unidade}, até ${formatarData(meta.dataLimite, false)}`),
             botao('✓ Concluir', 'primario pequeno', concluir, `Concluir a meta ${titulo}`));
     }
 
@@ -556,7 +556,7 @@ function desenharJanela() {
         item.append(el('span', undefined, 'ponto'),
             el('span', c.ativo ? c.nome : `${c.nome} (inativo)`, 'nome'),
             el('span', `${c.progresso}/${c.total} ${c.unidade || ''}`, 'suave'),
-            botao('✎', 'icone', () => editarCurso(c), `Editar o curso ${c.nome}`));
+            botao('Editar', 'secundario pequeno', () => editarCurso(c), `Editar o curso ${c.nome}`));
         return item;
     }));
     opcoesDeCursos(document.getElementById('usar-existente'));

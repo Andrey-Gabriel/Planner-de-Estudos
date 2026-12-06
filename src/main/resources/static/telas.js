@@ -16,7 +16,7 @@ const TELAS = {
 
 function telaAtual() {
     const [nome, id] = location.hash.slice(1).split('/');
-    return { nome: nome in TELAS ? nome : 'semana', id: Number(id) };
+    return { nome: nome in TELAS ? nome : 'hoje', id: Number(id) };
 }
 
 // Mostra a aba do endereço (sem desenhar: no início da página os dados ainda não chegaram).
@@ -47,9 +47,8 @@ const unidadeDe = curso => (curso.unidade || 'itens').toLowerCase();
 // Uma série só (o título diz qual). O valor aparece ao passar o mouse; o maior valor fica escrito
 // acima da barra; e uma tabela escondida repete tudo para leitor de tela.
 // pontos: [{ rotulo, valor, detalhe, eixo }] — `eixo` é o texto embaixo da barra (vazio para pular).
-function graficoDeBarras(titulo, pontos, cor = 'var(--caneta)') {
+function graficoDeBarras(titulo, pontos) {
     const figura = el('figure', undefined, 'grafico');
-    figura.style.setProperty('--cor', cor);
     const maximo = Math.max(...pontos.map(p => p.valor), 0);
     const indiceDoMaior = pontos.findIndex(p => p.valor === maximo && maximo > 0);
 
@@ -60,6 +59,7 @@ function graficoDeBarras(titulo, pontos, cor = 'var(--caneta)') {
         coluna.title = p.detalhe;
         const barra = el('div', undefined, 'barra');
         barra.style.height = maximo ? `${p.valor / maximo * 100}%` : '0';
+        barra.dataset.nivel = nivelDoDia(p.valor, maximo);
         if (i === indiceDoMaior) barra.append(el('span', String(p.rotuloValor ?? p.valor), 'valor-barra'));
         coluna.append(barra, el('span', p.eixo ?? '', 'eixo'));
         return coluna;
@@ -86,7 +86,7 @@ function ficha(numero, texto) {
 // Só o curso do dia, o ritmo, um cronômetro e o registro: para deixar aberta enquanto estuda.
 
 function desenharHoje() {
-    const tela = document.getElementById('tela-hoje');
+    const tela = document.getElementById('hoje-conteudo');
     const dia = estado.historico.find(d => d.data === estado.hojeIso);
     const quando = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
     const cabecalho = el('p', quando, 'data-hoje');
@@ -125,7 +125,14 @@ function desenharHoje() {
     const nota = ultimaAnotacao(curso.id, estado.hojeIso);
     const extras = [];
     if (nota) extras.push(el('p', `Na sessão de ${formatarData(nota.data, false)}: ${nota.anotacao}`, 'onde-parou'));
-    tela.replaceChildren(cabecalho, foco, ...extras, cronometro(), formularioDoDia(dia, curso));
+    // Duas colunas: o curso, o ritmo e o registro à esquerda; a sessão (cronômetro) e a sequência à direita.
+    const principal = el('div', undefined, 'hoje-principal');
+    principal.append(cabecalho, foco, ...extras, formularioDoDia(dia, curso));
+    const lado = el('aside', undefined, 'hoje-lado');
+    lado.setAttribute('aria-label', 'Sessão');
+    const seguidos = estado.sequencia;
+    lado.append(cronometro(), ficha(String(seguidos), seguidos === 1 ? 'dia seguido estudando' : 'dias seguidos estudando'));
+    tela.replaceChildren(principal, lado);
 }
 
 // Cronômetro da sessão. Guarda no navegador quando começou e quanto já somou, então sobrevive a recarregar a página.
@@ -210,7 +217,7 @@ async function desenharCurso(id) {
     const topo = el('header', undefined, 'topo');
     const titulo = el('div');
     titulo.append(el('h1', curso.nome), el('p', [curso.plataforma, curso.ativo ? '' : 'inativo'].filter(Boolean).join(', '), 'suave'));
-    topo.append(titulo, botao('✎ editar curso', 'secundario', () => editarCurso(curso)));
+    topo.append(titulo, botao('Editar curso', 'secundario', () => editarCurso(curso)));
 
     const pct = Math.round(curso.progresso / curso.total * 100);
     const fim = curso.progresso < curso.total && previsaoDoCurso(curso.id, curso.total - curso.progresso);
@@ -229,7 +236,7 @@ async function desenharCurso(id) {
             valor: s.total,
             detalhe: `Semana de ${formatarData(s.segunda, false)}: ${s.total} ${unidade}`,
             eixo: i % 4 === 0 || i === semanas.length - 1 ? formatarData(s.segunda, false) : '',
-        })), corDoCurso(curso.id));
+        })));
 
     const abertas = metas.filter(m => !m.concluido);
     const concluidas = metas.filter(m => m.concluido);
@@ -394,7 +401,7 @@ function desenharRodizio() {
 // ---------- Ajustes ----------
 
 function desenharAjustes() {
-    const tema = localStorage.getItem('tema') || 'auto';
+    const tema = localStorage.getItem('tema') || 'escuro';
     document.querySelectorAll('#tela-ajustes [data-tema]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tema === tema));
 }
 

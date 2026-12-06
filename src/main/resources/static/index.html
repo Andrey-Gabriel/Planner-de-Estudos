@@ -5,12 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Planner de Estudos</title>
     <meta name="description" content="Planner de estudos: o curso de cada dia, o ritmo para cumprir as metas e o registro do que você estudou.">
-    <link rel="preload" href="fonts/BricolageGrotesque.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="fonts/Manrope.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="app.css">
     <script>
-        // Tema antes de desenhar a página (senão ela pisca clara antes de ficar escura). 'auto' segue o sistema.
+        // Tema antes de desenhar a página (senão ela pisca). O padrão é o escuro; 'auto' segue o sistema.
         function aplicarTema() {
-            const tema = localStorage.getItem('tema') || 'auto';
+            const tema = localStorage.getItem('tema') || 'escuro';
             const escuro = tema === 'escuro' || (tema === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
             document.documentElement.dataset.tema = escuro ? 'escuro' : 'claro';
         }
@@ -19,14 +19,18 @@
 </head>
 <body>
 <main>
-    <nav class="abas" aria-label="Telas">
-        <a href="#semana">Semana</a>
-        <a href="#hoje">Hoje</a>
-        <a href="#cursos">Cursos</a>
-        <a href="#estatisticas">Estatísticas</a>
-        <a href="#rodizio">Rodízio</a>
-        <a href="#ajustes">Ajustes</a>
-    </nav>
+    <!-- Barra do topo: as abas e o cadastro, que vale em qualquer aba. -->
+    <div class="barra-topo">
+        <nav class="abas" aria-label="Telas">
+            <a href="#hoje">Hoje</a>
+            <a href="#semana">Semana</a>
+            <a href="#cursos">Cursos</a>
+            <a href="#estatisticas">Estatísticas</a>
+            <a href="#rodizio">Rodízio</a>
+            <a href="#ajustes">Ajustes</a>
+        </nav>
+        <button id="abrir-cadastro" class="secundario">+ Cadastrar</button>
+    </div>
 
     <p id="mensagem" class="erro" role="alert" hidden></p>
 
@@ -48,7 +52,6 @@
                     <button id="ver-semana" class="secundario pequeno">Semana</button>
                     <button id="ver-mes" class="secundario pequeno">Mês</button>
                 </div>
-                <button id="abrir-cadastro" class="primario">+ Cadastrar</button>
             </div>
         </header>
 
@@ -71,8 +74,6 @@
             <div id="placar" class="cursos-placar"></div>
         </section>
 
-        <section id="avisos" aria-label="Avisos" hidden></section>
-
         <div id="dias-semana" class="dias-semana" aria-hidden="true" hidden>
             <span>Seg</span><span>Ter</span><span>Qua</span><span>Qui</span><span>Sex</span><span>Sáb</span><span>Dom</span>
         </div>
@@ -82,7 +83,11 @@
 
     </div>
 
-    <section data-tela="hoje" id="tela-hoje" hidden></section>
+    <!-- A tela inicial: os avisos de prazo e, embaixo, o curso do dia com a sessão ao lado. -->
+    <section data-tela="hoje" id="tela-hoje" hidden>
+        <section id="avisos" aria-label="Avisos" hidden></section>
+        <div id="hoje-conteudo" class="hoje"></div>
+    </section>
     <section data-tela="cursos" id="tela-cursos" hidden></section>
     <section data-tela="estatisticas" id="tela-estatisticas" hidden></section>
     <section data-tela="rodizio" id="tela-rodizio" hidden></section>
@@ -92,8 +97,8 @@
 
         <h2>Aparência</h2>
         <div class="visao" role="group" aria-label="Tema">
-            <button data-tema="claro" class="secundario pequeno">Claro</button>
             <button data-tema="escuro" class="secundario pequeno">Escuro</button>
+            <button data-tema="claro" class="secundario pequeno">Claro</button>
             <button data-tema="auto" class="secundario pequeno">Igual ao sistema</button>
         </div>
 
